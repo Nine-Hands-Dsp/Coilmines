@@ -10,20 +10,20 @@ using namespace juce;
 static const CoilPreset factoryPresets[] =
 {
     //  nom                     A chevalet  A manche   B chevalet  B manche   voix morph magnet body chime out  match
-    { "Nazgul 7 Metal",         "PM-022",   "PM-023",  "PM-058",   "PM-021",  0, 100,  0,  0,  0, 0, true },
-    { "JB / Jazz",              "PM-016",   "PM-017",  "PM-019",   "PM-018",  0, 100,  0,  0,  0, 0, true },
-    { "Vintage PAF",            "PM-002",   "PM-001",  "PM-056",   "PM-055",  0, 100,  0,  0,  0, 0, true },
-    { "EMG 81 / 85",            "PM-033",   "PM-034",  "PM-035",   "PM-034",  0, 100,  0,  0,  0, 0, true },
-    { "EMG 7 Strings",          "PM-036",   "PM-038",  "PM-037",   "PM-038",  0, 100,  0,  0,  0, 0, true },
-    { "Fluence Modern 7",       "PM-041",   "PM-042",  "PM-039",   "PM-040",  0, 100,  0,  0,  0, 0, true },
-    { "Fluence Classic",        "PM-044",   "PM-043",  "PM-045",   "PM-043",  1, 100,  0,  0,  0, 0, true },
-    { "Bare Knuckle Heavy",     "PM-046",   "PM-047",  "PM-050",   "PM-051",  0, 100,  0,  0,  0, 0, true },
-    { "BKP Juggernaut",         "PM-048",   "PM-049",  "PM-052",   "PM-051",  0, 100,  0,  0,  0, 0, true },
-    { "DiMarzio Classic",       "PM-026",   "PM-027",  "PM-029",   "PM-030",  0, 100,  0,  0,  0, 0, true },
-    { "DiMarzio Modern",        "PM-031",   "PM-032",  "PM-029",   "PM-028",  0, 100,  0,  0,  0, 0, true },
-    { "Strat Vintage",          "PM-008",   "PM-006",  "PM-011",   "PM-009",  0, 100,  0,  0,  0, 0, true },
-    { "Tele",                   "PM-013",   "PM-012",  "PM-015",   "PM-014",  0, 100,  0,  0,  0, 0, true },
-    { "P-90 & Wide Range",      "PM-005",   "PM-004",  "PM-057",   "PM-004",  0, 100,  0,  0,  0, 0, true },
+    { "Nazgul 7 Metal",         "PM-022",   "PM-023",  "PM-058",   "PM-021",  0, 100,  0,  0,  0, 0, false },
+    { "JB / Jazz",              "PM-016",   "PM-017",  "PM-019",   "PM-018",  0, 100,  0,  0,  0, 0, false },
+    { "Vintage PAF",            "PM-002",   "PM-001",  "PM-056",   "PM-055",  0, 100,  0,  0,  0, 0, false },
+    { "EMG 81 / 85",            "PM-033",   "PM-034",  "PM-035",   "PM-034",  0, 100,  0,  0,  0, 0, false },
+    { "EMG 7 Strings",          "PM-036",   "PM-038",  "PM-037",   "PM-038",  0, 100,  0,  0,  0, 0, false },
+    { "Fluence Modern 7",       "PM-041",   "PM-042",  "PM-039",   "PM-040",  0, 100,  0,  0,  0, 0, false },
+    { "Fluence Classic",        "PM-044",   "PM-043",  "PM-045",   "PM-043",  1, 100,  0,  0,  0, 0, false },
+    { "Bare Knuckle Heavy",     "PM-046",   "PM-047",  "PM-050",   "PM-051",  0, 100,  0,  0,  0, 0, false },
+    { "BKP Juggernaut",         "PM-048",   "PM-049",  "PM-052",   "PM-051",  0, 100,  0,  0,  0, 0, false },
+    { "DiMarzio Classic",       "PM-026",   "PM-027",  "PM-029",   "PM-030",  0, 100,  0,  0,  0, 0, false },
+    { "DiMarzio Modern",        "PM-031",   "PM-032",  "PM-029",   "PM-028",  0, 100,  0,  0,  0, 0, false },
+    { "Strat Vintage",          "PM-008",   "PM-006",  "PM-011",   "PM-009",  0, 100,  0,  0,  0, 0, false },
+    { "Tele",                   "PM-013",   "PM-012",  "PM-015",   "PM-014",  0, 100,  0,  0,  0, 0, false },
+    { "P-90 & Wide Range",      "PM-005",   "PM-004",  "PM-057",   "PM-004",  0, 100,  0,  0,  0, 0, false },
 };
 
 int CoilminesProcessor::getNumFactoryPresets() { return (int) std::size (factoryPresets); }
@@ -160,8 +160,8 @@ void CoilminesProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     sr = sampleRate; maxBlock = jmax (16, samplesPerBlock);
     conv.prepare ({ sampleRate, (uint32) maxBlock, 1 });
     dryBuf.setSize (1, maxBlock * 2, false, true, true);
-    sweepLen = sweepSpec.totalSamples (sr);
-    sweepRec.assign ((size_t) sweepLen, 0.0f);
+    if (calState.load() == calListening) calState = calIdle;
+    profiler.prepare (sampleRate);
     for (auto& r : ramps) { r.active = false; r.left = 0; }
     dcX = dcY = 0;
     modelKey.clear();
@@ -187,11 +187,16 @@ void CoilminesProcessor::queueParam (int i, float norm01)
 //==============================================================================
 // Modele : micro d'origine (estime ou mesure) et micros cibles a la position du selecteur
 //==============================================================================
-coil::GuitarSetup CoilminesProcessor::guitarSetup() const
+coil::GuitarSetup CoilminesProcessor::guitarSetup (int position) const
 {
     coil::GuitarSetup g;
     const auto c = calibration();
     g.potVol = g.potTone = c.potK * 1e3; g.inputZ = c.inputK * 1e3; g.cableC = c.cableM * 100e-12;
+    // plafond de remontee mesure par le profil (position du selecteur : 0 manche, 1 les deux, 2 chevalet)
+    auto ceilOf = [&] (int p) { return c.measured[p] ? c.ceilHz[p] : 20000.0; };
+    if (position == 0) g.boostCeilHz = ceilOf (0);
+    else if (position == 2) g.boostCeilHz = ceilOf (1);
+    else if (position == 1) g.boostCeilHz = std::min (ceilOf (0), ceilOf (1));
     return g;
 }
 
@@ -247,7 +252,7 @@ void CoilminesProcessor::updateModel (bool force)
     if (! force && (key == modelKey || now - lastModelMs < 30.0)) return;
     modelKey = key; lastModelMs = now;
 
-    const auto g = guitarSetup();
+    const auto g = guitarSetup (position);
     const auto src = sourceSlot (position), dst = targetSlot (position, setB), dstOther = targetSlot (position, ! setB);
     auto ir = designer.design ([&] (double f)
     {
@@ -267,7 +272,7 @@ void CoilminesProcessor::updateModel (bool force)
     const int p = position == 2 ? 1 : 0;
     disp.source = String::fromUTF8 (position == 1 ? "Spira T-407  \xc2\xb7  Villain x2" : "Spira T-407  \xc2\xb7  Villain");
     disp.calibrated = position == 1 ? (c.measured[0] && c.measured[1]) : c.measured[p];
-    disp.sourceState = disp.calibrated ? "CALIBRATED" : "ESTIMATED";
+    disp.sourceState = disp.calibrated ? "PROFILED" : "ESTIMATED";
     auto name = [&] (const coil::Slot& s)
     {
         if (s.n == 2) return String (s.defs[1]->model) + " + " + String (s.defs[0]->model);
@@ -292,18 +297,21 @@ void CoilminesProcessor::timerCallback()
     if (pp >= 0) applyFactoryPreset (pp);
     updateModel (false);
 
-    // balayage termine : analyse sur un fil a part
-    if (calState.load() == calAnalysing && analyser == nullptr)
+    // profil : ecoute (trames analysees ici), puis ajustement sur un fil a part
+    profiler.pump();
+    if (calState.load() == calListening && profiler.state.load() == coil::Profiler::ready && analyser == nullptr)
     {
+        calState = calAnalysing;
         struct Job : public Thread
         {
-            Job (CoilminesProcessor& o) : Thread ("Coilmines calibration"), owner (o) {}
+            Job (CoilminesProcessor& o) : Thread ("Coilmines profile"), owner (o) {}
             void run() override
             {
                 const auto c = owner.calibration();
-                const double rdc = (owner.sweepPos == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
-                auto res = coil::SweepAnalyser::analyse (owner.sweepRec, owner.sweepSpec, owner.sr, rdc, owner.guitarSetup());
-                { const ScopedLock sl (owner.calLock); owner.calResult = res; }
+                const int p = owner.profPos;
+                const double rdc = (p == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
+                auto res = owner.profiler.analyse (rdc, owner.guitarSetup(), coil::pickups[p == 1 ? 0 : 1]);
+                { const ScopedLock sl (owner.calLock); owner.profResult = res; }
                 owner.calState = res.ok ? calDone : calFailed;
             }
             CoilminesProcessor& owner;
@@ -343,6 +351,7 @@ bool CoilminesProcessor::saveCalibrationFile() const
         const String k = p == 1 ? "bridge" : "neck";
         x.setAttribute (k + "Measured", c.measured[p]);
         x.setAttribute (k + "L", c.L[p]); x.setAttribute (k + "C", c.C[p]); x.setAttribute (k + "Rp", c.Rp[p]); x.setAttribute (k + "Fit", c.fit[p]);
+        x.setAttribute (k + "Ceil", c.ceilHz[p]); x.setAttribute (k + "Method", c.method[p]); x.setAttribute (k + "Confidence", c.confidence[p]);
     }
     auto f = calibrationFile(); f.getParentDirectory().createDirectory();
     return x.writeTo (f);
@@ -360,34 +369,36 @@ bool CoilminesProcessor::loadCalibrationFile()
         const String k = p == 1 ? "bridge" : "neck";
         c.measured[p] = x->getBoolAttribute (k + "Measured", false);
         c.L[p] = x->getDoubleAttribute (k + "L"); c.C[p] = x->getDoubleAttribute (k + "C"); c.Rp[p] = x->getDoubleAttribute (k + "Rp"); c.fit[p] = x->getDoubleAttribute (k + "Fit");
+        c.ceilHz[p] = x->getDoubleAttribute (k + "Ceil", 20000.0); c.method[p] = x->getIntAttribute (k + "Method", -1); c.confidence[p] = x->getIntAttribute (k + "Confidence", 0);
+        if (c.method[p] < 0) c.measured[p] = false;          // anciens fichiers (balayage) : on repart de l'estimation
     }
     { const ScopedLock sl (calLock); cal = c; }
     ++calRevision;
     return true;
 }
 
-void CoilminesProcessor::startSweep (int position)
+void CoilminesProcessor::startProfile (int position, int mode)
 {
-    if (calState.load() == calRunning || calState.load() == calAnalysing) return;
-    sweepPos = jlimit (0, 1, position);
-    if ((int) sweepRec.size() != sweepLen) sweepRec.assign ((size_t) jmax (1, sweepLen), 0.0f);
-    std::fill (sweepRec.begin(), sweepRec.end(), 0.0f);
-    calProgress = 0.0f;
-    sweepIdx = 0;
-    calState = calRunning;
+    if (calState.load() == calAnalysing) return;
+    profPos = jlimit (0, 1, position);
+    profiler.start (mode);
+    calState = calListening;
 }
 
-void CoilminesProcessor::cancelSweep()
+void CoilminesProcessor::cancelProfile()
 {
-    if (calState.load() == calRunning) calState = calIdle;
+    profiler.cancel();
+    if (calState.load() != calAnalysing) calState = calIdle;
 }
 
-void CoilminesProcessor::acceptSweep()
+void CoilminesProcessor::acceptProfile()
 {
-    const auto r = lastCalResult();
+    const auto r = lastProfile();
     if (! r.ok) return;
     auto c = calibration();
-    c.measured[sweepPos] = true; c.L[sweepPos] = r.L; c.C[sweepPos] = r.C; c.Rp[sweepPos] = r.Rp; c.fit[sweepPos] = r.fitDb;
+    const int p = profPos;
+    c.measured[p] = true; c.L[p] = r.L; c.C[p] = r.C; c.Rp[p] = r.Rp; c.fit[p] = r.fitDb;
+    c.ceilHz[p] = r.ceilHz; c.method[p] = r.mode; c.confidence[p] = r.confidence;
     setCalibration (c);
     calState = calIdle;
 }
@@ -494,23 +505,8 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
     for (int i = 0; i < n; ++i) inPk = jmax (inPk, std::abs (x[i]));
     inLevel.store (inPk, std::memory_order_relaxed);
 
-    // ---- calibrage : le plugin joue le balayage sur sa sortie et enregistre son entree
-    if (calState.load (std::memory_order_acquire) == calRunning)
-    {
-        int idx = sweepIdx.load();
-        for (int i = 0; i < n; ++i, ++idx)
-        {
-            if (idx < sweepLen) sweepRec[(size_t) idx] = x[i];
-            const float s = idx < sweepLen ? coil::sweepSample (sweepSpec, sr, idx) : 0.0f;
-            for (int c = 0; c < nCh; ++c) buffer.setSample (c, i, s);
-        }
-        sweepIdx = idx;
-        calProgress = (float) jmin (1.0, (double) idx / jmax (1, sweepLen));
-        if (idx >= sweepLen) calState = calAnalysing;
-        outLevel.store (0.0f);
-        sampleClock += n;
-        return;
-    }
+    // ---- profil : l'entree (DI de la guitare) est copiee pour l'analyse ; le son passe normalement
+    profiler.push (x, n);
 
     // ---- traitement : aimant (legere non-linearite paire), convolution du modele, protection des crêtes
     const bool active = raw[rFs]->load() > 0.5f;

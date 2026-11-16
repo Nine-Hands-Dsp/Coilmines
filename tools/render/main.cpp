@@ -1,7 +1,7 @@
 // Outil hors plugin : tests du moteur de COILMINES + captures PNG de la vraie fenetre (meme code que le plugin).
 //  1) la reponse du filtre (phase minimale) suit la courbe du modele ;
-//  2) le calibrage par balayage retrouve L, C et R_p d'un micro simule (bout en bout, par le processeur) ;
-//  3) captures : facade, panneau de calibrage (GUITAR, SWEEP, resultat).
+//  2) le profil par ecoute retrouve un micro connu a partir d'un jeu simule (bout en bout, par le processeur) ;
+//  3) captures : facade, panneau de calibrage (GUITAR, PROFILE, ecoute, resultat).
 #include "BinaryData.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -67,54 +67,123 @@ int main (int argc, char** argv)
         }
     }
 
-    // ------------------------------------------------------------------ 2) calibrage de bout en bout
+    // ------------------------------------------------------------------ 2) profil par ecoute, de bout en bout
+    // DI synthetique : cordes pincees (position d'attaque variable), notes puis accords, passees dans un micro CONNU
+    // (charge par la guitare, avec son ouverture), plus un souffle a -84 dBFS. Le profil doit retrouver ce micro.
+    struct Truth { double L, Rp; };
+    auto makeTake = [&] (const Truth& tr, int mode, unsigned seed)
+    {
+        Random rnd ((int64) seed);
+        const double open[7] = { 51.91, 77.78, 103.83, 138.59, 185.00, 233.08, 311.13 };
+        std::vector<float> y ((size_t) (sr * 1.5), 0.0f);           // 1,5 s de silence au debut (plancher de bruit)
+        auto pluck = [&] (std::vector<float>& out, size_t at, double f, double amp, double dur)
+        {
+            const int P = jmax (2, (int) std::round (sr / f));
+            const double pos = 0.08 + 0.22 * rnd.nextDouble();            // position d'attaque (fraction de la corde)
+            std::vector<float> line ((size_t) P);
+            for (int i = 0; i < P; ++i)
+            {
+                const double xx = (double) i / P;
+                line[(size_t) i] = (float) (xx < pos ? xx / pos : (1.0 - xx) / (1.0 - pos)) * 2.0f - 1.0f + 0.001f * (rnd.nextFloat() * 2 - 1);
+            }
+            const float bright = 0.04f + 0.16f * rnd.nextFloat();       // pertes de la corde : aigus qui s'eteignent plus vite
+            if (out.size() < at + (size_t) (dur * sr)) out.resize (at + (size_t) (dur * sr), 0.0f);
+            float prev = line[0];
+            for (int i = 0; i < (int) (dur * sr); ++i)
+            {
+                const int j = i % P, jn = (i + 1) % P; const float o = line[(size_t) j];
+                line[(size_t) j] = 0.9985f * ((1.0f - bright * 0.5f) * line[(size_t) j] + bright * 0.5f * line[(size_t) jn]);
+                out[at + (size_t) i] += (float) amp * 4.0f * (o - prev);      // le micro voit la VITESSE de la corde
+                prev = o;
+            }
+        };
+        auto note = [&] (double f, double dur) { const size_t at = y.size(); pluck (y, at, f, 0.10 + 0.08 * rnd.nextDouble(), dur); y.resize (y.size() + (size_t) (0.05 * sr), 0.0f); };
+        auto chord = [&] (int fret, double dur)
+        {
+            const size_t at = y.size();
+            for (int st = 0; st < 6; ++st) { std::vector<float> tmp; pluck (tmp, 0, open[st + 1] * std::pow (2.0, (fret + (st % 3 == 1 ? 2 : 0)) / 12.0), 0.06, dur);
+                                             if (y.size() < at + (size_t) (st * 0.012 * sr) + tmp.size()) y.resize (at + (size_t) (st * 0.012 * sr) + tmp.size(), 0.0f);
+                                             for (size_t i = 0; i < tmp.size(); ++i) y[at + (size_t) (st * 0.012 * sr) + i] += tmp[i]; }
+            y.resize (y.size() + (size_t) (0.3 * sr), 0.0f);
+        };
+        if (mode == 0) { for (int i = 0; i < 40; ++i) (i % 5 == 4) ? chord (rnd.nextInt (10), 0.9) : note (open[rnd.nextInt (7)] * std::pow (2.0, rnd.nextInt (13) / 12.0), 0.45); }
+        else
+        {
+            for (int fr : { 0, 6, 13 }) for (int st = 0; st < 7; ++st) note (open[st] * std::pow (2.0, fr / 12.0), 0.9);
+            for (int i = 0; i < 9; ++i) chord (i * 2, 1.2);
+        }
+        y.resize (y.size() + (size_t) sr, 0.0f);
+        // micro connu : H charge (500 k / 1 M / 3 m) x ouverture humbucker, par FFT
+        int o = 1; while ((1 << o) < (int) y.size()) ++o;
+        const int NN = 1 << o; dsp::FFT f (o);
+        std::vector<dsp::Complex<float>> a ((size_t) NN), A ((size_t) NN);
+        for (size_t i = 0; i < y.size(); ++i) a[i] = { y[i], 0.0f };
+        f.perform (a.data(), A.data(), false);
+        coil::GuitarSetup g; coil::PassiveCoil pc { 12e3, tr.L, 115.5e-12, tr.Rp };
+        for (int k = 0; k < NN; ++k)
+        {
+            const double fr = (k <= NN / 2 ? k : NN - k) * sr / NN;
+            auto h = coil::passiveH (&pc, 1, g, std::max (1.0, fr)) * coil::aperture (0, 0.018, g, std::max (1.0, fr));
+            if (k > NN / 2) h = std::conj (h);
+            A[(size_t) k] *= std::complex<float> ((float) h.real(), (float) h.imag());
+        }
+        f.perform (A.data(), a.data(), true);
+        std::vector<float> out (y.size());
+        for (size_t i = 0; i < y.size(); ++i) out[i] = a[i].real() + 6e-5f * (rnd.nextFloat() * 2 - 1);
+        return out;
+    };
+    auto truePeak = [&] (const Truth& tr)
+    {
+        coil::GuitarSetup g; coil::PassiveCoil pc { 12e3, tr.L, 115.5e-12, tr.Rp };
+        double pk = 0, best = -1e9; for (double f = 300; f < 15000; f *= 1.01) { const double d = std::abs (coil::passiveH (&pc, 1, g, f)); if (d > best) { best = d; pk = f; } }
+        return pk;
+    };
     CoilminesProcessor proc;
     proc.setPlayConfigDetails (1, 2, sr, bs);
     proc.prepareToPlay (sr, bs);
-    {
-        auto c = proc.calibration(); c.dcrBridge = 11.6; c.cableM = 3.0; c.measured[1] = false; proc.setCalibration (c);
-    }
+    { CoilminesProcessor::Calibration c; proc.setCalibration (c); }     // guitare par defaut : 12 k, 500 k, 1 M, 3 m
     pump (5);
-    // micro « reel » simule : L 6,1 H, C propre 125 pF + cable 300 pF, R_p 380 k ; bobine d'excitation : derivee
-    const double Ltrue = 6.1, Ctrue = 425e-12, Rptrue = 380e3;
-    const auto spec = proc.sweepSpec;
-    const int total = spec.totalSamples (sr);
-    int ord = 1; while ((1 << ord) < total * 2) ++ord;
-    const int N = 1 << ord;
-    dsp::FFT fft (ord);
-    std::vector<dsp::Complex<float>> x ((size_t) N), X ((size_t) N);
-    for (int i = 0; i < total; ++i) x[(size_t) i] = { coil::sweepSample (spec, sr, i), 0.0f };
-    fft.perform (x.data(), X.data(), false);
-    coil::GuitarSetup g; g.cableC = 0;
-    coil::PassiveCoil pc { 11.6e3, Ltrue, Ctrue, Rptrue };
-    for (int k = 0; k < N; ++k)
+    auto runTake = [&] (const std::vector<float>& take, int mode, int stopAt = -1)
     {
-        const double f = (k <= N / 2 ? k : k - N) * sr / N;
-        const auto h = coil::passiveH (&pc, 1, g, std::abs (f));
-        std::complex<double> H = std::complex<double> (0.0, 2e-4 * f) * (f >= 0 ? h : std::conj (h));
-        X[(size_t) k] = X[(size_t) k] * std::complex<float> ((float) H.real(), (float) H.imag());
-    }
-    fft.perform (X.data(), x.data(), true);
-    Random rnd (3);
-    proc.startSweep (1);
-    {
+        proc.startProfile (1, mode);
         AudioBuffer<float> buf (2, bs); MidiBuffer midi;
-        for (int pos = 0; pos < total + bs; pos += bs)
+        for (size_t pos = 0; pos + bs <= take.size(); pos += bs)
         {
-            for (int i = 0; i < bs; ++i)
-            {
-                const int n = pos + i;
-                const float v = (n < total ? x[(size_t) n].real() : 0.0f) + 2e-5f * (rnd.nextFloat() * 2 - 1);
-                buf.setSample (0, i, v); buf.setSample (1, i, v);
-            }
+            buf.copyFrom (0, 0, take.data() + pos, bs); buf.copyFrom (1, 0, take.data() + pos, bs);
             proc.processBlock (buf, midi);
+            if ((pos / bs) % 4 == 0) pump (1);
+            if (stopAt > 0 && (int) pos > stopAt) return;
+            if (proc.calState.load() != CoilminesProcessor::calListening) break;
         }
-    }
-    for (int k = 0; k < 400 && proc.calState.load() != CoilminesProcessor::calDone && proc.calState.load() != CoilminesProcessor::calFailed; ++k) pump (1);
-    const auto res = proc.lastCalResult();
-    std::cout << "CALIBRAGE : " << res.message << "  L " << res.L << " H (vrai " << Ltrue << ")  C " << res.C * 1e12 << " pF (vrai " << Ctrue * 1e12
-              << ")  Rp " << res.Rp / 1e3 << " k (vrai " << Rptrue / 1e3 << ")  fit " << res.fitDb << " dB  SNR " << res.snrDb << " dB" << std::endl;
-    if (! res.ok || std::abs (res.L / Ltrue - 1) > 0.05 || std::abs (res.C / Ctrue - 1) > 0.08) ++failures;
+        for (int k = 0; k < 20 && proc.calState.load() == CoilminesProcessor::calListening; ++k) { proc.nextProfileStep(); pump (2); }
+        for (int k = 0; k < 400 && proc.calState.load() == CoilminesProcessor::calAnalysing; ++k) pump (1);
+    };
+    const char* modeNames[3] = { "QUICK", "STANDARD", "EXPERT" };
+    unsigned seed = 11;
+    for (const Truth tr : { Truth { 4.0, 300e3 }, Truth { 7.0, 450e3 }, Truth { 11.0, 900e3 } })
+        for (int mode : { 0, 1, 2 })
+        {
+            runTake (makeTake (tr, mode, seed++), mode);
+            const auto r = proc.lastProfile();
+            const double tp = truePeak (tr);
+            // ecart de reponse (modele ajuste contre vrai micro, 300 Hz - 8 kHz, normalise a 500 Hz)
+            coil::GuitarSetup g; coil::PassiveCoil t { 12e3, tr.L, 115.5e-12, tr.Rp }, m { 12e3, r.L, r.C - g.cableC, r.Rp };
+            auto dbOf = [&] (const coil::PassiveCoil& c, double f) { return 20.0 * std::log10 (std::abs (coil::passiveH (&c, 1, g, f))); };
+            double worst = 0;
+            for (double f = 300; f < 8000; f *= 1.05) worst = std::max (worst, std::abs ((dbOf (m, f) - dbOf (m, 500)) - (dbOf (t, f) - dbOf (t, 500))));
+            std::cout << "PROFIL " << modeNames[mode] << "  vrai micro L " << tr.L << " H, Rp " << tr.Rp / 1e3 << " k, pic " << (int) tp << " Hz  ->  "
+                      << r.message << "  pic " << (int) r.peakHz << " Hz (" << String ((r.peakHz / tp - 1) * 100, 1) << " %)  L " << String (r.L, 2)
+                      << "  Rp " << (int) (r.Rp / 1e3) << " k  fit " << String (r.fitDb, 2) << " dB  confiance " << r.confidence
+                      << "  plafond " << (int) r.ceilHz << " Hz  ecart de reponse max " << String (worst, 2) << " dB" << std::endl;
+            if (getenv ("COIL_DEBUG") != nullptr)
+                for (size_t i = 0; i < r.rawFreqs.size(); i += 3)
+                {
+                    const double f = r.rawFreqs[i];
+                    const double tru = dbOf (t, f) + 20.0 * std::log10 (coil::aperture (0, 0.018, g, f)) - 6.0 * std::log2 (f / 1000.0);
+                    std::cout << "   f " << (int) f << "  mesure " << String (r.rawDb[i], 1) << "  vrai(-6dB/oct) " << String (tru, 1) << "  diff " << String (r.rawDb[i] - tru, 1) << "\n";
+                }
+            if (! r.ok || std::abs (r.peakHz / tp - 1) > (mode == 0 ? 0.35 : 0.12)) ++failures;
+        }
 
     // ------------------------------------------------------------------ 3) captures
     {
@@ -124,14 +193,18 @@ int main (int argc, char** argv)
         auto* ce = dynamic_cast<CoilminesEditor*> (ed.get());
         ce->setScaledHeight (CoilminesEditor::sizeHeight (2));
         pump (10);
-        ce->openCalibration (1);
+        ce->openCalibration (1, 2);
         snap (*ce, out.getChildFile ("capture_cal_result.png"));
-        proc.acceptSweep();
+        proc.acceptProfile();
         pump (10);
         ce->openCalibration (0);
         snap (*ce, out.getChildFile ("capture_cal_guitar.png"));
-        ce->openCalibration (1);
-        snap (*ce, out.getChildFile ("capture_cal_sweep.png"));
+        ce->openCalibration (1, 2);
+        snap (*ce, out.getChildFile ("capture_cal_profile.png"));
+        runTake (makeTake ({ 7.0, 450e3 }, 2, 99), 2, (int) (sr * 14));
+        pump (6);
+        snap (*ce, out.getChildFile ("capture_cal_listening.png"));
+        proc.cancelProfile();
         std::unique_ptr<AudioProcessorEditor> ed2 (proc.createEditor());
         auto* c2 = dynamic_cast<CoilminesEditor*> (ed2.get());
         c2->setScaledHeight (CoilminesEditor::sizeHeight (2));

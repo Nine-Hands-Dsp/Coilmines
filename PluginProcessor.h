@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
 #include "CoilEngine.h"
+#include "GuitarProfiler.h"
 
 //==============================================================================
 // COILMINES (NINE HANDS | DSP) - modelisation de micros de guitare.
@@ -100,8 +101,11 @@ public:
     {
         double dcrBridge = 12.0, dcrNeck = 12.0;            // kOhm (multimetre)
         double potK = 500.0, inputK = 1000.0, cableM = 3.0; // potards (k), entree Hi-Z (k), cable (m)
-        bool measured[2] { false, false };                  // 0 manche, 1 chevalet
+        bool measured[2] { false, false };                  // 0 manche, 1 chevalet : micro profile par ecoute
         double L[2] { 0, 0 }, C[2] { 0, 0 }, Rp[2] { 0, 0 }, fit[2] { 0, 0 };
+        double ceilHz[2] { 20000, 20000 };                  // au-dela : plus que du bruit dans la DI
+        int method[2] { -1, -1 };                           // 0 QUICK, 1 STANDARD, 2 EXPERT
+        int confidence[2] { 0, 0 };
     };
     Calibration calibration() const { const juce::ScopedLock sl (calLock); return cal; }
     void setCalibration (const Calibration& c);
@@ -109,15 +113,16 @@ public:
     bool loadCalibrationFile();
     static juce::File calibrationFile();
 
-    enum CalState { calIdle, calRunning, calAnalysing, calDone, calFailed };
+    // ---------------- profil de guitare (touche CAL) ----------------
+    enum CalState { calIdle, calListening, calAnalysing, calDone, calFailed };
     std::atomic<int> calState { calIdle };
-    std::atomic<float> calProgress { 0.0f };
-    void startSweep (int position);                          // 0 manche, 1 chevalet
-    void cancelSweep();
-    coil::CalResult lastCalResult() const { const juce::ScopedLock sl (calLock); return calResult; }
-    int sweepPosition() const { return sweepPos; }
-    void acceptSweep();                                      // garde la mesure comme micro d'origine
-    coil::SweepSpec sweepSpec;
+    void startProfile (int position, int mode);              // position : 0 manche, 1 chevalet ; mode : 0 QUICK, 1 STANDARD, 2 EXPERT
+    void nextProfileStep() { profiler.nextStep(); }
+    void cancelProfile();
+    void acceptProfile();                                    // garde le profil comme micro d'origine
+    coil::ProfileResult lastProfile() const { const juce::ScopedLock sl (calLock); return profResult; }
+    int profilePosition() const { return profPos; }
+    coil::Profiler profiler;
 
 private:
     void timerCallback() override;
@@ -127,7 +132,7 @@ private:
     void updateModel (bool force);
     coil::Slot sourceSlot (int position) const;
     coil::Slot targetSlot (int position, bool setB) const;
-    coil::GuitarSetup guitarSetup() const;
+    coil::GuitarSetup guitarSetup (int position = -1) const;
 
     juce::dsp::Convolution conv;
     coil::MinPhaseDesigner designer;
@@ -156,8 +161,8 @@ private:
     // calibrage
     juce::CriticalSection calLock;
     Calibration cal; int calRevision = 0;
-    coil::CalResult calResult;
-    std::vector<float> sweepRec; std::atomic<int> sweepIdx { 0 }; int sweepLen = 0, sweepPos = 1;
+    coil::ProfileResult profResult;
+    int profPos = 1;
     std::unique_ptr<juce::Thread> analyser;
 
     std::atomic<float>* raw[24] {};
