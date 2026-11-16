@@ -12,5 +12,15 @@ target_include_directories(CoilminesRender PRIVATE ${W})
 target_compile_options(CoilminesRender PRIVATE -O2)
 target_compile_definitions(CoilminesRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=0 JUCE_JACK=0
   JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XSHM=0 JucePlugin_Name="Coilmines" JucePlugin_Build_VST3=0
-  JucePlugin_VersionString="1.0.0" JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+  JucePlugin_VersionString="1.1.0" JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(CoilminesRender PRIVATE CoilminesAssets juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+
+# Test d'ecoute objectif (DI synthetique -> processeur, ecart spectral par micro cible)
+juce_add_console_app(CoilminesSoundTest PRODUCT_NAME "CoilminesSoundTest")
+target_sources(CoilminesSoundTest PRIVATE ${W}/tools/soundtest/main.cpp ${W}/PluginProcessor.cpp ${W}/PluginEditor.cpp ${W}/WindowMinSize.cpp)
+target_include_directories(CoilminesSoundTest PRIVATE ${W})
+target_compile_options(CoilminesSoundTest PRIVATE -O2)
+target_compile_definitions(CoilminesSoundTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=0 JUCE_JACK=0
+  JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0 JUCE_USE_XSHM=0 JucePlugin_Name="Coilmines" JucePlugin_Build_VST3=0
+  JucePlugin_VersionString="1.1.0" JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(CoilminesSoundTest PRIVATE CoilminesAssets juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)

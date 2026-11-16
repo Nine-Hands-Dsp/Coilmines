@@ -1,6 +1,6 @@
 # Coilmines
 
-**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 58 modèles chiffrés. Un **calibrage** mesure le vrai micro de la guitare pour un rendu plus juste.
+**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 58 modèles chiffrés. La touche **CAL** écoute la guitare qui entre et en fait le **profil** du micro d'origine, pour un rendu plus juste.
 
 <p align="center">
   <a href="https://github.com/Nine-Hands-Dsp/Coilmines/releases/latest/download/Coilmines-VST3-Windows.zip"><img alt="Télécharger pour Windows" src="https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-Windows-0078D6?style=for-the-badge"></a>
@@ -30,10 +30,10 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
 | **OUTPUT** | Niveau de sortie, ± 12 dB. |
-| **MATCH LEVEL** | Égalise le niveau perçu entre micros. Coupé : l'écart réel de sortie entre micros est conservé. |
+| **MATCH LEVEL** | Coupé (réglage d'usine) : l'écart réel de sortie entre micros est conservé. Allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
 | **PEAK PROTECT** | Limite douce à -1 dBFS. |
 | **VOICE 1-2-3** | Voix des Fishman Fluence (actives seulement avec un Fluence). |
-| **CAL** | Ouvre le calibrage (voir plus bas). |
+| **CAL** | Ouvre le calibrage et le profil par écoute (voir plus bas). |
 | Footswitch **A / B** | Bascule entre les deux jeux de micros cibles (anneau allumé = jeu B). |
 | Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
 
@@ -45,14 +45,14 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 - résistance (DCR) du micro chevalet et du micro manche, mesurée au jack de la guitare, volume et tonalité à fond ;
 - valeur des potards, impédance d'entrée de la carte son (l'interface audio : 1 MΩ), longueur du câble.
 
-**Onglet 2 · SWEEP** : mesure de la vraie courbe du micro.
-1. Bobine d'excitation : une trentaine de tours de fil fin (3 cm de large), une résistance de 1 kΩ en série.
-2. La brancher sur une sortie libre de la carte son et envoyer la piste vers cette sortie.
-3. Poser la bobine à plat sur le micro, cordes étouffées.
-4. Sélectionner ce micro sur la guitare (volume à fond), choisir NECK ou BRIDGE, puis START : balayage de 8 s à -18 dBFS sur la sortie de la piste.
-5. Coilmines déconvolue l'enregistrement et ajuste l'inductance, la capacité et les pertes du micro. Résultat affiché (mesure et modèle), puis **KEEP** pour l'adopter.
-
-Sans balayage, le micro d'origine est **estimé** à partir de sa DCR (badge ESTIMATED à l'écran) ; après balayage, le badge passe à CALIBRATED.
+**Onglet 2 · PROFILE** : Coilmines écoute la guitare qui entre (aucun matériel en plus) et en déduit le micro d'origine.
+- Choisir NECK ou BRIDGE, sélectionner le même micro sur la guitare (volume à fond), puis un mode :
+  - **QUICK** (environ 20 s) : jeu libre ; estimation rapide.
+  - **STANDARD** (environ 1 min) : notes seules sur toutes les cordes, puis accords.
+  - **EXPERT** (environ 2 min) : cordes à vide, milieu du manche, haut du manche, puis accords.
+- START : l'écran guide étape par étape et compte les notes reconnues ; le son passe normalement.
+- Analyse : spectre des attaques (la corde y a encore tous ses aigus), souffle mesuré dans les silences retiré, puis ajustement de la résonance et des pertes du micro. L'écran montre la réponse déduite du jeu et le modèle, le pic, la confiance et la zone de bruit (au-dessus, Coilmines ne remonte jamais le son).
+- **KEEP** adopte le profil : le badge de l'écran passe de ESTIMATED à PROFILED.
 
 ## Modèle
 
@@ -66,8 +66,9 @@ Sans balayage, le micro d'origine est **estimé** à partir de sa DCR (badge EST
 
 JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publiée à chaque version). Anti-gel v2 appliqué (rendu logiciel sous Windows, caches reconstruits par le timer, aucun appel à l'hôte depuis le thread audio).
 
-`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du calibrage de bout en bout sur un micro simulé, captures dans `design/`. `tools/art/make_art.py` génère le fond, les pièces photo et `Layout.h`.
+`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du profil par écoute sur un jeu simulé passé dans trois micros connus (pic retrouvé à ±11 % en STANDARD et EXPERT), captures dans `design/`. `tools/hosttest` charge le VST3 compilé comme un DAW et mesure l'effet de chaque micro sur une DI. `tools/art/make_art.py` génère le fond, les pièces photo et `Layout.h`.
 
 ## Historique
 
+- **1.1.0** : la touche CAL fait le profil du micro en écoutant la guitare (QUICK, STANDARD, EXPERT) à la place du balayage ; plus de remontée du souffle au-dessus de la zone de bruit ; MATCH LEVEL coupé dans les presets d'usine (l'écart de sortie entre micros s'entend).
 - **1.0.0** : première version. 58 micros, positions NECK / BOTH / BRIDGE, jeux A / B, calibrage par multimètre et par balayage.

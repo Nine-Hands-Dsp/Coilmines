@@ -56,12 +56,12 @@ public:
     void forceRenderScale (float sc) { forcedScale = sc; rebuildCaches (sc); }
 
     // outil de rendu : ouvrir le panneau de calibrage sur un onglet / injecter un resultat
-    void openCalibration (int tab) { calOpen = true; calTab = tab; repaint(); }
+    void openCalibration (int tab, int mode = -1) { calOpen = true; calTab = tab; if (mode >= 0) calMode = mode; repaint(); }
     juce::PopupMenu buildContextMenu (int learnIdx = -1);
 
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
-                   hCalTab, hCalRow, hCalArrow, hCalPos, hCalStart, hCalKeep, hCalRetry, hCalClose };
+                   hCalTab, hCalRow, hCalArrow, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;
@@ -92,6 +92,8 @@ private:
     juce::Rectangle<float> calRowRect (int row) const;
     void stepCalValue (int row, int dir);
     juce::String calValueText (int row) const;
+    juce::Rectangle<float> profCardRect (int m) const;
+    juce::Rectangle<float> profButtonRect (int b) const;     // 0 START, 1 NEXT STEP, 2 CANCEL, 3 KEEP, 4 RETRY
 
     void showContextMenu (int learnIdx);
     void showPresetMenu();
@@ -132,7 +134,7 @@ private:
     std::unique_ptr<DrumSelector> drum;
     int lastMidi = 0, midiFlash = 0;
 
-    bool calOpen = false; int calTab = 0, calSweepPos = 1;
+    bool calOpen = false; int calTab = 0, calProfPos = 1, calMode = 1, lastProfTick = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoilminesEditor)
 };

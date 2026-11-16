@@ -441,7 +441,7 @@ void CoilminesEditor::drawCalibration (Graphics& g)
     const Colour dim = amber.withMultipliedBrightness (0.42f), dim2 = amber.withMultipliedBrightness (0.22f);
     const float x0 = s.getX() + 26, top = s.getY();
     drawText (g, "CALIBRATION", 13.0f, x0, top + 28, white, 0.14f, 1);
-    const char* tabs[2] = { "1  GUITAR", "2  SWEEP" };
+    const char* tabs[2] = { "1  GUITAR", "2  PROFILE" };
     for (int t = 0; t < 2; ++t)
     {
         const auto r = Rectangle<float> (s.getRight() - 26 - 220 + t * 112.0f, top + 16, 104, 24);
@@ -474,95 +474,162 @@ void CoilminesEditor::drawCalibration (Graphics& g)
             if (row < 2)
             {
                 const int p = row == 0 ? 1 : 0;
-                const String st = c.measured[p] ? "SWEEP  L " + String (c.L[p], 2) + " H" : "L " + String (0.8351 * std::pow ((p == 1 ? c.dcrBridge : c.dcrNeck), 0.8371), 2) + " H  EST.";
+                const String st = c.measured[p] ? "PROFILE  L " + String (c.L[p], 2) + " H" : "L " + String (0.8351 * std::pow ((p == 1 ? c.dcrBridge : c.dcrNeck), 0.8371), 2) + " H  EST.";
                 drawText (g, st, 9.0f, r.getX() + 190, r.getCentreY(), c.measured[p] ? Colour (0xff7fe08a) : dim, 0.08f, 1);
             }
         }
         return;
     }
 
-    // ---- onglet SWEEP
+    // ---- onglet PROFILE : Coilmines ecoute la guitare qui entre
     const int st = proc.calState.load();
-    const char* pos[2] = { "NECK", "BRIDGE" };
-    for (int p = 0; p < 2; ++p)
+    const auto& prof = proc.profiler;
+    const Colour soft (0xffcfcfd4), red (0xffff7060), green (0xff7fe08a);
+    auto button = [&] (int b, const String& label, bool primary)
     {
-        const auto r = Rectangle<float> (x0 + p * 92.0f, top + 64, 84, 24);
-        const bool sel = (p == 1) == (calSweepPos == 1);
-        g.setColour (sel ? amber.withAlpha (0.18f) : Colours::transparentBlack); g.fillRoundedRectangle (r, 5);
-        g.setColour (sel ? amber : dim); g.drawRoundedRectangle (r.reduced (0.5f), 5, 1.0f);
-        drawText (g, pos[p], 10.0f, r.getCentreX(), r.getCentreY() + 0.5f, sel ? amber : dim, 0.12f, 0);
-        if (c.measured[p]) { g.setColour (Colour (0xff7fe08a)); g.fillEllipse (r.getRight() - 12, r.getY() + 4, 5, 5); }
-    }
-    const auto area = Rectangle<float> (x0, top + 100, s.getWidth() - 52, s.getHeight() - 150);
+        const auto r = profButtonRect (b);
+        g.setColour (amber.withAlpha (primary ? 0.22f : 0.08f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, primary ? 1.5f : 1.1f);
+        drawText (g, label, primary ? 13.0f : 11.5f, r.getCentreX(), r.getCentreY() + 0.5f, amber, 0.2f, 0);
+    };
     if (st == CoilminesProcessor::calIdle)
     {
-        const String steps[5] = {
-            String::fromUTF8 ("1   Coil : about 30 turns of thin wire (3 cm wide), 1 k\xce\xa9 in series."),
-            "2   Plug it into a free output of the interface ; route this track to that output.",
-            "3   Lay the coil flat on the selected pickup, strings muted with a cloth.",
-            "4   Select the same pickup on the guitar, guitar volume on 10.",
-            "5   Press START : 8 s sweep at -18 dBFS on this track's output." };
-        for (int i = 0; i < 5; ++i) drawText (g, steps[i], 10.5f, area.getX(), area.getY() + 10 + i * 30.0f, Colour (0xffcfcfd4), 0.01f, 1, false);
-        const auto b = Rectangle<float> (180, 40).withCentre ({ area.getCentreX(), area.getBottom() - 4 });
-        g.setColour (amber.withAlpha (0.22f)); g.fillRoundedRectangle (b, 20);
-        g.setColour (amber); g.drawRoundedRectangle (b.reduced (0.5f), 20, 1.5f);
-        drawText (g, "START", 14.0f, b.getCentreX(), b.getCentreY() + 0.5f, amber, 0.20f, 0);
+        const char* pos[2] = { "NECK", "BRIDGE" };
+        drawText (g, "PICKUP", 10.0f, x0, top + 76, dim, 0.14f, 1);
+        for (int p = 0; p < 2; ++p)
+        {
+            const auto r = Rectangle<float> (x0 + 66 + p * 92.0f, top + 64, 84, 24);
+            const bool sel = p == calProfPos;
+            g.setColour (sel ? amber.withAlpha (0.18f) : Colours::transparentBlack); g.fillRoundedRectangle (r, 5);
+            g.setColour (sel ? amber : dim); g.drawRoundedRectangle (r.reduced (0.5f), 5, 1.0f);
+            drawText (g, pos[p], 10.0f, r.getCentreX(), r.getCentreY() + 0.5f, sel ? amber : dim, 0.12f, 0);
+            if (c.measured[p]) { g.setColour (green); g.fillEllipse (r.getRight() - 12, r.getY() + 4, 5, 5); }
+        }
+        if (c.measured[calProfPos])
+            drawText (g, "PROFILED  (" + String (coil::profileMode (c.method[calProfPos]).name) + ")", 9.5f, s.getRight() - 26, top + 76, green, 0.10f, 2);
+        for (int m = 0; m < 3; ++m)
+        {
+            const auto& md = coil::profileMode (m);
+            const auto r = profCardRect (m);
+            const bool sel = m == calMode;
+            g.setColour (sel ? amber.withAlpha (0.14f) : Colours::white.withAlpha (0.03f)); g.fillRoundedRectangle (r, 8);
+            g.setColour (sel ? amber : dim2); g.drawRoundedRectangle (r.reduced (0.5f), 8, sel ? 1.4f : 1.0f);
+            drawText (g, md.name, 14.0f, r.getCentreX(), r.getY() + 24, sel ? amber : soft, 0.16f, 0);
+            drawText (g, md.desc, 9.5f, r.getCentreX(), r.getY() + 50, sel ? white : soft.withAlpha (0.8f), 0.0f, 0, false);
+            drawText (g, String (md.numSteps) + (md.numSteps > 1 ? " STEPS" : " STEP") + String::fromUTF8 ("  \xc2\xb7  ") + md.duration, 8.5f, r.getCentreX(), r.getY() + 74, dim, 0.10f, 0);
+        }
+        drawText (g, "Select the same pickup on the guitar, volume on 10, then play.", 10.0f, s.getCentreX(), top + 236, soft, 0.0f, 0, false);
+        drawText (g, "Coilmines listens to the guitar coming in and builds the profile of your pickup.", 9.5f, s.getCentreX(), top + 256, dim, 0.0f, 0, false);
+        button (0, "START", true);
         return;
     }
-    if (st == CoilminesProcessor::calRunning || st == CoilminesProcessor::calAnalysing)
+    if (st == CoilminesProcessor::calListening)
     {
-        const float pr = st == CoilminesProcessor::calRunning ? proc.calProgress.load() : 1.0f;
-        drawText (g, st == CoilminesProcessor::calRunning ? String::fromUTF8 ("SWEEP IN PROGRESS  \xc2\xb7  KEEP STILL") : "ANALYSING...", 13.0f, area.getCentreX(), area.getCentreY() - 30, white, 0.12f, 0);
-        const auto bar = Rectangle<float> (area.getWidth() - 60, 10).withCentre (area.getCentre());
+        const auto& md = coil::profileMode (prof.mode);
+        const int stp = jmin (prof.step, md.numSteps - 1);
+        const auto& sp = md.steps[stp];
+        drawText (g, String (md.name) + String::fromUTF8 ("  \xc2\xb7  ") + (calProfPos == 1 ? "BRIDGE" : "NECK") + String::fromUTF8 ("  \xc2\xb7  STEP ") + String (stp + 1) + " / " + String (md.numSteps),
+                  10.0f, x0, top + 76, dim, 0.12f, 1);
+        const bool pulse = (Time::getMillisecondCounter() / 500) % 2 == 0;
+        g.setColour ((prof.tooQuiet ? red : green).withAlpha (pulse ? 1.0f : 0.35f)); g.fillEllipse (s.getRight() - 112, top + 72, 7, 7);
+        drawText (g, "LISTENING", 9.5f, s.getRight() - 26, top + 76, prof.tooQuiet ? red : green, 0.14f, 2);
+        drawText (g, sp.title, 20.0f, s.getCentreX(), top + 120, white, 0.16f, 0);
+        drawText (g, sp.hint, 11.0f, s.getCentreX(), top + 148, soft, 0.0f, 0, false);
+        const float pr = (float) prof.stepProgress();
+        const auto bar = Rectangle<float> (420, 10).withCentre ({ s.getCentreX(), top + 184 });
         g.setColour (dim2); g.fillRoundedRectangle (bar, 5);
-        g.setColour (amber); g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * pr), 5);
-        drawText (g, String (roundToInt (pr * 100)) + " %", 11.0f, area.getCentreX(), area.getCentreY() + 26, dim, 0.1f, 0);
-        drawText (g, "CANCEL", 11.0f, area.getCentreX(), area.getBottom() - 4, dim, 0.2f, 0);
+        g.setColour (amber); g.fillRoundedRectangle (bar.withWidth (jmax (10.0f, bar.getWidth() * pr)), 5);
+        const String cnt = sp.hits > 0 ? "NOTES / CHORDS  " + String (jmin (prof.hits, sp.hits)) + " / " + String (sp.hits)
+                                        : "PLAYING  " + String (jmin ((int) prof.activeSec, (int) sp.activeSec)) + " / " + String ((int) sp.activeSec) + " S";
+        drawText (g, cnt, 10.5f, s.getCentreX(), top + 206, amber, 0.12f, 0);
+        if (prof.tooQuiet) drawText (g, "NOTHING HEARD : PLAY LOUDER OR CHECK THE INPUT", 10.0f, s.getCentreX(), top + 230, red, 0.10f, 0);
+        // etapes
+        const float sw = (s.getWidth() - 52) / (float) md.numSteps;
+        for (int i = 0; i < md.numSteps; ++i)
+        {
+            const float cx = x0 + sw * (i + 0.5f), cy = top + 258;
+            const Colour col = i < stp ? amber : (i == stp ? white : dim);
+            g.setColour (col); if (i <= stp) g.fillEllipse (cx - 4, cy - 4, 8, 8); else g.drawEllipse (cx - 4, cy - 4, 8, 8, 1.0f);
+            if (i + 1 < md.numSteps) { g.setColour (dim2); g.drawLine (cx + 8, cy, cx + sw - 8, cy, 1.0f); }
+            drawText (g, md.steps[i].title, 8.5f, cx, cy + 16, col, 0.10f, 0);
+        }
+        button (1, stp + 1 < md.numSteps ? "NEXT STEP" : "FINISH", true);
+        button (2, "CANCEL", false);
         return;
     }
-    // resultat : mesure (points) et modele ajuste (trait)
-    const auto res = proc.lastCalResult();
-    const auto ga = Rectangle<float> (area.getX() + 30, area.getY() + 6, area.getWidth() - 30, area.getHeight() - 82);
-    for (double fv : { 100.0, 1000.0, 10000.0 })
+    if (st == CoilminesProcessor::calAnalysing)
     {
-        const float x = ga.getX() + (float) ((std::log10 (fv) - std::log10 (40.0)) / (std::log10 (20000.0) - std::log10 (40.0))) * ga.getWidth();
-        g.setColour (dim2); g.drawLine (x, ga.getY(), x, ga.getBottom(), 1.0f);
+        drawText (g, "ANALYSING YOUR PLAYING...", 14.0f, s.getCentreX(), s.getCentreY(), white, 0.14f, 0);
+        return;
     }
-    g.setColour (dim2); g.drawLine (ga.getX(), ga.getCentreY(), ga.getRight(), ga.getCentreY(), 1.0f);
+    // resultat : reponse du micro deduite du jeu (points) et modele ajuste (trait)
+    const auto res = proc.lastProfile();
+    const auto area = Rectangle<float> (x0, top + 96, s.getWidth() - 52, s.getHeight() - 146);
+    const auto ga = Rectangle<float> (area.getX() + 30, area.getY() + 6, area.getWidth() - 30, area.getHeight() - 104);
+    auto xOf = [&] (double fv) { return ga.getX() + (float) ((std::log10 (fv) - std::log10 (200.0)) / (std::log10 (16000.0) - std::log10 (200.0))) * ga.getWidth(); };
+    auto yOf = [&] (double d) { return ga.getY() + (float) ((6.0 - jlimit (-24.0, 6.0, d)) / 30.0) * ga.getHeight(); };
+    for (double fv : { 500.0, 1000.0, 2000.0, 5000.0, 10000.0 }) { g.setColour (dim2); g.drawLine (xOf (fv), ga.getY(), xOf (fv), ga.getBottom(), 1.0f); }
+    for (double d : { 0.0, -12.0, -24.0 }) { g.setColour (dim2); g.drawLine (ga.getX(), yOf (d), ga.getRight(), yOf (d), 1.0f); drawText (g, String ((int) d) + " dB", 8.0f, ga.getX() - 6, yOf (d), dim, 0.05f, 2); }
+    if (res.ceilHz < 15000)
+    {
+        g.setColour (red.withAlpha (0.10f)); g.fillRect (Rectangle<float>::leftTopRightBottom (xOf (res.ceilHz), ga.getY(), ga.getRight(), ga.getBottom()));
+        drawText (g, "NOISE", 8.5f, xOf (res.ceilHz) + 6, ga.getY() + 10, red.withAlpha (0.8f), 0.12f, 1);
+    }
     if (! res.freqs.empty())
     {
-        for (size_t i = 0; i < res.freqs.size(); i += 2)
-        {
-            const float x = ga.getX() + (float) ((std::log10 (res.freqs[i]) - std::log10 (40.0)) / (std::log10 (20000.0) - std::log10 (40.0))) * ga.getWidth();
-            const float y = ga.getCentreY() - (float) jlimit (-18.0, 18.0, res.measuredDb[i]) / 18.0f * ga.getHeight() * 0.5f;
-            g.setColour (white.withAlpha (0.75f)); g.fillEllipse (x - 1.6f, y - 1.6f, 3.2f, 3.2f);
-        }
-        drawCurve (g, res.freqs, res.fittedDb, ga, 18.0f, amber, false, true);
-        const float ly = layout::screen.getY() + 76;
-        g.setColour (white.withAlpha (0.75f)); g.fillEllipse (ga.getRight() - 196, ly - 2, 4, 4);
-        drawText (g, "MEASURED", 9.5f, ga.getRight() - 186, ly, dim, 0.12f, 1);
-        g.setColour (amber); g.drawLine (ga.getRight() - 96, ly, ga.getRight() - 80, ly, 2.0f);
-        drawText (g, "MODEL", 9.5f, ga.getRight() - 72, ly, dim, 0.12f, 1);
+        for (size_t i = 0; i < res.freqs.size(); ++i) { g.setColour (white.withAlpha (0.75f)); g.fillEllipse (xOf (res.freqs[i]) - 1.7f, yOf (res.measuredDb[i]) - 1.7f, 3.4f, 3.4f); }
+        Path pth;
+        for (size_t i = 0; i < res.freqs.size(); ++i) { const Point<float> pt (xOf (res.freqs[i]), yOf (res.fittedDb[i])); if (i == 0) pth.startNewSubPath (pt); else pth.lineTo (pt); }
+        g.setColour (amber); g.strokePath (pth, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        const float ly = top + 76;
+        g.setColour (white.withAlpha (0.75f)); g.fillEllipse (s.getRight() - 230, ly - 2, 4, 4);
+        drawText (g, "YOUR PICKUP", 9.5f, s.getRight() - 220, ly, dim, 0.12f, 1);
+        g.setColour (amber); g.drawLine (s.getRight() - 104, ly, s.getRight() - 88, ly, 2.0f);
+        drawText (g, "MODEL", 9.5f, s.getRight() - 80, ly, dim, 0.12f, 1);
     }
-    g.setFont (Font (FontOptions (medFace).withPointHeight (9.5f)));
-    for (double fv : { 100.0, 1000.0, 10000.0 })
+    drawText (g, String (coil::profileMode (res.mode).name) + String::fromUTF8 ("  \xc2\xb7  ") + (calProfPos == 1 ? "BRIDGE" : "NECK"), 10.0f, x0, top + 76, dim, 0.12f, 1);
+    g.setFont (Font (FontOptions (medFace).withPointHeight (9.0f)));
+    for (double fv : { 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
     {
-        const float x = ga.getX() + (float) ((std::log10 (fv) - std::log10 (40.0)) / (std::log10 (20000.0) - std::log10 (40.0))) * ga.getWidth();
-        g.setColour (dim); g.drawText (fv < 1000 ? "100" : (fv < 10000 ? "1k" : "10k"), Rectangle<float> (60, 14).withCentre ({ x, ga.getBottom() + 12 }), Justification::centred);
+        g.setColour (dim);
+        g.drawText (fv < 1000 ? String ((int) fv) : String ((int) (fv / 1000)) + "k", Rectangle<float> (60, 14).withCentre ({ xOf (fv), ga.getBottom() + 11 }), Justification::centred);
     }
     const bool ok = st == CoilminesProcessor::calDone;
-    String line = res.message;
-    if (ok) line = "L " + String (res.L, 2) + String::fromUTF8 (" H   \xc2\xb7   C ") + String (roundToInt (res.C * 1e12)) + String::fromUTF8 (" pF   \xc2\xb7   Rp ") + String (roundToInt (res.Rp / 1000.0)) + String::fromUTF8 (" k\xce\xa9   \xc2\xb7   FIT ")
-                   + String (res.fitDb, 1) + " dB";
-    drawText (g, line, 11.5f, area.getCentreX(), area.getBottom() - 50, ok ? white : Colour (0xffff7060), 0.06f, 0);
-    const char* btn[2] = { "KEEP", "RETRY" };
-    for (int b = 0; b < 2; ++b)
+    const char* conf[3] = { "LOW", "MEDIUM", "HIGH" };
+    if (ok)
     {
-        if (b == 0 && ! ok) continue;
-        const auto r = Rectangle<float> (130, 34).withCentre ({ area.getCentreX() + (ok ? (b == 0 ? -75.0f : 75.0f) : 0.0f), area.getBottom() - 6 });
-        g.setColour (amber.withAlpha (b == 0 ? 0.22f : 0.08f)); g.fillRoundedRectangle (r, 17);
-        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), 17, 1.2f);
-        drawText (g, btn[b], 12.0f, r.getCentreX(), r.getCentreY() + 0.5f, amber, 0.2f, 0);
+        drawText (g, "PEAK " + String (res.peakHz / 1000.0, 2) + String::fromUTF8 (" kHz   \xc2\xb7   L ") + String (res.L, 2) + String::fromUTF8 (" H   \xc2\xb7   Rp ")
+                     + String (roundToInt (res.Rp / 1000.0)) + String::fromUTF8 (" k\xce\xa9   \xc2\xb7   FIT ") + String (res.fitDb, 1) + " dB", 11.5f, s.getCentreX(), area.getBottom() - 62, white, 0.05f, 0);
+        drawText (g, "CONFIDENCE " + String (conf[jlimit (0, 2, res.confidence)]) + (res.ceilHz < 15000 ? String::fromUTF8 ("   \xc2\xb7   NO BOOST ABOVE ") + String (res.ceilHz / 1000.0, 1) + " kHz" : String()),
+                  9.5f, s.getCentreX(), area.getBottom() - 42, res.confidence >= 2 ? green : amber, 0.10f, 0);
+        button (3, "KEEP", true);
+        button (4, "RETRY", false);
+    }
+    else
+    {
+        drawText (g, res.message, 11.5f, s.getCentreX(), area.getBottom() - 54, red, 0.06f, 0);
+        button (4, "RETRY", true);
+    }
+}
+
+Rectangle<float> CoilminesEditor::profCardRect (int m) const
+{
+    const auto s = layout::screen;
+    const float w = (s.getWidth() - 52 - 24) / 3.0f;
+    return { s.getX() + 26 + m * (w + 12), s.getY() + 104, w, 96 };
+}
+
+Rectangle<float> CoilminesEditor::profButtonRect (int b) const
+{
+    const auto s = layout::screen;
+    const float y = s.getBottom() - 34;
+    switch (b)
+    {
+        case 0:  return Rectangle<float> (180, 40).withCentre ({ s.getCentreX(), y });
+        case 1:  return Rectangle<float> (150, 34).withCentre ({ s.getCentreX() - 85, y });
+        case 2:  return Rectangle<float> (150, 34).withCentre ({ s.getCentreX() + 85, y });
+        case 3:  return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() - 75, y });
+        default: return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() + (proc.calState.load() == CoilminesProcessor::calDone ? 75.0f : 0.0f), y });
     }
 }
 
@@ -779,10 +846,11 @@ void CoilminesEditor::timerCallback()
     const auto& d = proc.display();
     const int cs = proc.calState.load();
     if (d.revision != lastDispRev || cs != lastCalState) { lastDispRev = d.revision; lastCalState = cs; askRepaintUnits (layout::screen); askRepaintUnits ({ 990, 230, 90, 300 }); }
-    if (calOpen && cs == CoilminesProcessor::calRunning)
+    if (calOpen && cs == CoilminesProcessor::calListening)
     {
-        const float pr = proc.calProgress.load();
-        if (std::abs (pr - drawnProg) > 0.004f) { drawnProg = pr; askRepaintUnits (layout::screen); }
+        const int tk = proc.profiler.tick.load();
+        const bool blink = ((int) (now / 500.0)) % 2 == 0;
+        if (tk != lastProfTick || blink != (drawnProg > 0.5f)) { lastProfTick = tk; drawnProg = blink ? 1.0f : 0.0f; askRepaintUnits (layout::screen); }
     }
 
     const int lt = proc.learnTarget.load();
@@ -846,16 +914,22 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
             return h;
         }
         const float x0 = screen.getX() + 26;
-        for (int p = 0; p < 2; ++p) if (Rectangle<float> (x0 + p * 92.0f, top + 64, 84, 24).contains (u)) { h.kind = hCalPos; h.a = p; return h; }
-        const auto area = Rectangle<float> (x0, top + 100, screen.getWidth() - 52, screen.getHeight() - 150);
         const int st = proc.calState.load();
-        const bool ok = st == CoilminesProcessor::calDone;
-        if (st == CoilminesProcessor::calIdle && Rectangle<float> (180, 40).withCentre ({ area.getCentreX(), area.getBottom() - 4 }).contains (u)) { h.kind = hCalStart; return h; }
-        if ((st == CoilminesProcessor::calRunning) && Rectangle<float> (160, 30).withCentre ({ area.getCentreX(), area.getBottom() - 4 }).contains (u)) { h.kind = hCalRetry; return h; }
-        if (st == CoilminesProcessor::calDone || st == CoilminesProcessor::calFailed)
+        if (st == CoilminesProcessor::calIdle)
         {
-            if (ok && Rectangle<float> (130, 34).withCentre ({ area.getCentreX() - 75, area.getBottom() - 6 }).contains (u)) { h.kind = hCalKeep; return h; }
-            if (Rectangle<float> (130, 34).withCentre ({ area.getCentreX() + (ok ? 75.0f : 0.0f), area.getBottom() - 6 }).contains (u)) { h.kind = hCalRetry; return h; }
+            for (int p = 0; p < 2; ++p) if (Rectangle<float> (x0 + 66 + p * 92.0f, top + 64, 84, 24).contains (u)) { h.kind = hCalPos; h.a = p; return h; }
+            for (int m = 0; m < 3; ++m) if (profCardRect (m).contains (u)) { h.kind = hCalMode; h.a = m; return h; }
+            if (profButtonRect (0).contains (u)) { h.kind = hCalStart; return h; }
+        }
+        else if (st == CoilminesProcessor::calListening)
+        {
+            if (profButtonRect (1).contains (u)) { h.kind = hCalNext; return h; }
+            if (profButtonRect (2).contains (u)) { h.kind = hCalCancel; return h; }
+        }
+        else if (st == CoilminesProcessor::calDone || st == CoilminesProcessor::calFailed)
+        {
+            if (st == CoilminesProcessor::calDone && profButtonRect (3).contains (u)) { h.kind = hCalKeep; return h; }
+            if (profButtonRect (4).contains (u)) { h.kind = hCalRetry; return h; }
         }
         return h;
     }
@@ -911,16 +985,19 @@ void CoilminesEditor::mouseDown (const MouseEvent& e)
         case hMatch:      toggleParam ("match"); break;
         case hPeak:       toggleParam ("peak"); break;
         case hVoice:      if (proc.display().voiceUsed) setChoice ("voice", h.a); else showMessage ("VOICE : FISHMAN FLUENCE ONLY"); break;
-        case hCal:        calOpen = ! calOpen; if (! calOpen) proc.cancelSweep(); repaint(); break;
+        case hCal:        calOpen = ! calOpen; if (! calOpen && proc.calState.load() == CoilminesProcessor::calListening) proc.cancelProfile(); repaint(); break;
         case hTarget:     openTargetDrum(); break;
         case hFsAB:       toggleParam ("setB"); repaint (scaled (centred (layout::fsAB, 120, 120))); break;
         case hFsBypass:   toggleParam ("footswitch"); repaint (scaled (centred (layout::fsBypass, 120, 120))); break;
         case hCalTab:     calTab = h.a; askRepaintUnits (layout::screen); break;
         case hCalArrow:   stepCalValue (h.a, h.b); break;
-        case hCalPos:     calSweepPos = h.a; askRepaintUnits (layout::screen); break;
-        case hCalStart:   proc.startSweep (calSweepPos); askRepaintUnits (layout::screen); break;
-        case hCalKeep:    proc.acceptSweep(); showMessage (String (calSweepPos == 1 ? "BRIDGE" : "NECK") + " PICKUP CALIBRATED"); askRepaintUnits (layout::screen); break;
-        case hCalRetry:   proc.cancelSweep(); proc.calState = CoilminesProcessor::calIdle; askRepaintUnits (layout::screen); break;
+        case hCalPos:     calProfPos = h.a; askRepaintUnits (layout::screen); break;
+        case hCalMode:    calMode = h.a; askRepaintUnits (layout::screen); break;
+        case hCalStart:   proc.startProfile (calProfPos, calMode); askRepaintUnits (layout::screen); break;
+        case hCalNext:    proc.nextProfileStep(); askRepaintUnits (layout::screen); break;
+        case hCalCancel:  proc.cancelProfile(); askRepaintUnits (layout::screen); break;
+        case hCalKeep:    proc.acceptProfile(); showMessage (String (calProfPos == 1 ? "BRIDGE" : "NECK") + " PICKUP PROFILED"); askRepaintUnits (layout::screen); break;
+        case hCalRetry:   proc.cancelProfile(); proc.calState = CoilminesProcessor::calIdle; askRepaintUnits (layout::screen); break;
         default: break;
     }
 }
