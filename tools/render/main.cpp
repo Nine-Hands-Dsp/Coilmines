@@ -87,7 +87,7 @@ int main (int argc, char** argv)
         proc.setPlayConfigDetails (1, 2, sr, bs);
         proc.prepareToPlay (sr, bs);
         pump (5);
-        for (int preset : { 0, 3, 11 })
+        for (int preset : { 0, 1, 4, 12 })
         {
             proc.applyFactoryPreset (preset);
             proc.setParamValue ("match", 0.0f);
@@ -118,6 +118,12 @@ int main (int argc, char** argv)
             }
             std::cout << "IR " << CoilminesProcessor::getFactoryPreset (preset).name << " : ecart max modele / filtre = " << worst << " dB" << std::endl;
             if (worst > 0.8) ++failures;
+            if (preset == 0)
+            {
+                double mx = 0; for (double v : disp.db) mx = std::max (mx, std::abs (v));
+                std::cout << "DEFAULT (aucun micro cible) : ecart max a la DI = " << mx << " dB  cible : " << disp.target << std::endl;
+                if (mx > 0.05) ++failures;
+            }
         }
     }
 
@@ -288,7 +294,7 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------------------------ 2c) MORPH > 100 % : caractere intensifie
     {
-        proc.applyFactoryPreset (11);                    // Strat Vintage
+        proc.applyFactoryPreset (12);                    // Strat Vintage
         proc.setParamValue ("match", 1.0f);
         auto at = [&] (double fq) { const auto& d = proc.display(); size_t k = 0; while (k + 1 < d.freqs.size() && d.freqs[k] < fq) ++k; return d.db[k]; };
         proc.setParamValue ("morph", 100.0f); pump (6); const double a100 = at (5000) - at (500);
@@ -320,7 +326,7 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------------------------ 3) captures
     {
-        proc.applyFactoryPreset (0);
+        proc.applyFactoryPreset (1);
         pump (5);
         std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
         auto* ce = dynamic_cast<CoilminesEditor*> (ed.get());
@@ -351,9 +357,16 @@ int main (int argc, char** argv)
         c2->setScaledHeight (CoilminesEditor::sizeHeight (2));
         pump (10);
         snap (*c2, out.getChildFile ("capture_facade.png"));
-        proc.setParamValue ("setB", 1.0f); proc.applyFactoryPreset (5); proc.setParamValue ("position", 1.0f);
+        proc.setParamValue ("setB", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
         pump (12);
         snap (*c2, out.getChildFile ("capture_fluence_both.png"));
+        // ouverture d'une nouvelle instance : preset Default, aucun micro cible
+        CoilminesProcessor fresh; fresh.setPlayConfigDetails (1, 2, sr, bs); fresh.prepareToPlay (sr, bs); pump (5);
+        std::unique_ptr<AudioProcessorEditor> ed3 (fresh.createEditor());
+        auto* c3 = dynamic_cast<CoilminesEditor*> (ed3.get());
+        c3->setScaledHeight (CoilminesEditor::sizeHeight (2));
+        pump (10);
+        snap (*c3, out.getChildFile ("capture_default.png"));
     }
     std::cout << (failures == 0 ? "TOUS LES TESTS PASSENT" : "ECHECS : ") << (failures ? String (failures) : String()) << std::endl;
     return failures;

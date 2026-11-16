@@ -43,7 +43,8 @@ public:
     // ---------------- catalogue ----------------
     static const juce::Array<int>& targetList();               // indices du catalogue proposes comme cibles
     static juce::String pickupLabel (int catIndex, bool withPos = true);
-    static int targetIndexOf (const char* id);                  // position dans targetList()
+    static int targetIndexOf (const char* id);                  // position dans targetList() ; "NONE" -> noneIndex()
+    static int noneIndex() { return targetList().size(); }     // choix « None (source) » : aucun micro cible
 
     // ---------------- presets ----------------
     static int getNumFactoryPresets();
@@ -168,7 +169,7 @@ private:
 
     std::atomic<int> factoryIndex { 0 };
     std::atomic<bool> modified { false };
-    juce::String currentName { "Nazgul 7 Metal" };
+    juce::String currentName { "Default" };
     juce::CriticalSection nameLock;
     void setName (const juce::String& n, int factory) { { const juce::ScopedLock sl (nameLock); currentName = n; } factoryIndex = factory; modified = false; ++presetCounter; }
 

@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -103,7 +103,9 @@ def table(rows, widths, header=True, small=False):
 
 # ---------------------------------------------------------------- contenu (identique aux presets de PluginProcessor.cpp)
 NAMES = {p["id"]: p["brand"] + " " + p["model"] for p in catalogue}
+NAMES["NONE"] = "None (source)"
 FACTORY = [
+    ("Default", "NONE", "NONE", "NONE", "NONE", "Aucun micro cible : la guitare passe brute. Coilmines s'ouvre sur ce preset."),
     ("Nazgul 7 Metal", "PM-022", "PM-023", "PM-058", "PM-021", "Le duo métal moderne de Seymour Duncan pour 7 cordes ; jeu B : JB 7 au chevalet."),
     ("JB / Jazz", "PM-016", "PM-017", "PM-019", "PM-018", "Le classique rock et hard rock ; jeu B plus saturé (Distortion) avec un '59 au manche."),
     ("Vintage PAF", "PM-002", "PM-001", "PM-056", "PM-055", "Humbuckers Gibson : 498T / 490R, puis '57 Classic et Burstbucker Pro."),
@@ -165,8 +167,9 @@ def story():
     f.append(img("both.png", W * 0.86))
     f.append(P("Position BOTH avec deux Fishman Fluence : les touches VOICE s'allument, la courbe montre la correction.", "small"))
     f += bullets(["<b>Deux jeux</b> : le jeu A et le jeu B ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B</b> bascule de l'un à l'autre (en MIDI aussi).",
-                  "<b>Clic sur le nom de la cible</b> : un tambour s'ouvre avec les 57 micros ; molette puis clic, Entrée pour valider, Échap pour annuler. Il choisit le micro de la position en cours (chevalet en BOTH) du jeu actif.",
-                  "<b>Clic droit sur la façade</b> : les quatre emplacements (Set A / Set B, bridge / neck), micros rangés par marque.",
+                  "<b>Clic sur le nom de la cible</b> : un tambour s'ouvre avec les 57 micros et <b>None (source)</b>, en dernier, qui laisse le micro d'origine à sa place ; molette puis clic, Entrée pour valider, Échap pour annuler. Il choisit le micro de la position en cours (chevalet en BOTH) du jeu actif.",
+                  "<b>Clic droit sur la façade</b> : les quatre emplacements (Set A / Set B, bridge / neck), micros rangés par marque, avec <b>None</b> en tête.",
+                  "<b>Preset Default</b> : Coilmines s'ouvre sans micro cible, la guitare passe brute (écran : <i>NO TARGET (SOURCE)</i>). Choisissez ensuite un micro ou un preset.",
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
                   "<b>VOICE</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; les touches sont grisées pour les autres micros."])
     f.append(PageBreak())
@@ -209,7 +212,7 @@ def story():
     f += bullets(["<b>BYPASS</b> : clic sur le footswitch (fondu de 20 ms). <b>A / B</b> : clic sur l'autre footswitch. L'anneau cuivré dans la gorge s'allume (BYPASS : effet actif ; A / B : jeu B) ; son halo se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un inverseur, une touche ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
                   "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI.",
-                  "<b>Program Change</b> 1 à 14 : charge les presets d'usine. Tous les paramètres sont automatisables.",
+                  "<b>Program Change</b> 1 à 15 : charge les presets d'usine (1 = Default). Tous les paramètres sont automatisables.",
                   "<b>Fenêtre</b> : s'ouvre à 60 % et ne peut pas être plus petite ; clic droit &gt; <b>Plugin size</b> : 60 / 75 / 100 % ; tirer le coin agrandit jusqu'à 150 %.",
                   "<b>Ligne d'état</b> : dès qu'un réglage bouge, la pastille de presets affiche la valeur en direct, puis revient au preset 2,5 s plus tard."])
     f.append(P("9. Presets", "h1"))
@@ -245,9 +248,9 @@ def story():
     tech = [["Format", "VST3 (Windows 64 bits, macOS universel Apple Silicon + Intel)"], ["Canaux", "entrée mono ou stéréo, sortie stéréo (ou mono)"],
             ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
             ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
-            ["Micros", "57 micros cibles + le micro d'origine ; 14 presets d'usine"],
+            ["Micros", "57 micros cibles + le micro d'origine ; 15 presets d'usine (dont Default, sans micro cible)"],
             ["Profil", "par le jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes, plafond de bruit ; EARBUD : balayage 20 Hz – 20 kHz par une oreillette posée sur le micro ; guitares enregistrées par nom ; aucune mesure au multimètre"],
-            ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-14"],
+            ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-15"],
             ["Fenêtre", "60 % (taille minimale) / 75 % / 100 %, jusqu'à 150 % ; Glow 25 à 100 % ; anti-gel v2 sous Windows"]]
     f.append(KeepTogether([P("12. Caractéristiques techniques", "h1"), table(tech, [26 * mm, W - 26 * mm], header=False, small=True)]))
     return f
