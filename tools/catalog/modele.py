@@ -29,7 +29,12 @@ A_P90, B_P90, SIG_P90 = fit(CAL_P90)
 
 # ---------------------------------------------------------------- 3. hypotheses de construction (estimees, a calibrer)
 C_SELF = {'HB': C_HB, 'SC': 110e-12, 'TB': 120e-12, 'TN': 120e-12, 'P90': 120e-12, 'WR': 130e-12}
-RP = {'HB': 450e3, 'HBc': 250e3, 'SC': 1.5e6, 'TB': 350e3, 'TN': 300e3, 'P90': 300e3, 'WR': 300e3}   # pertes par courants de Foucault (parallele)
+# pertes par courants de Foucault, en resistance parallele (v1.2, voir MODELE_SCIENTIFIQUE §2) :
+#  humbucker ouvert alnico 700 k (Sulzer : 875 k ajustes sur un humbucker mesure) ; ouvert ceramique 550 k (poles et barre
+#  d'acier) ; capote maillechort 300 k (Lemme, plage 150-470 k des modeles SPICE) ; Strat alnico 1,5 M (Lawing : Q a vide
+#  5,9, 2,5 avec un potard de 250 k, retrouves par le modele avec le cable) ; Tele chevalet (plaque d'acier) 400 k ;
+#  Tele manche capote 300 k ; P-90 400 k ; Wide Range (capot) 300 k
+RP = {'HB': 700e3, 'HBcer': 550e3, 'HBc': 300e3, 'SC': 1.5e6, 'TB': 400e3, 'TN': 300e3, 'P90': 400e3, 'WR': 300e3}
 APERT = {'HB': ('cos', 0.018), 'WR': ('cos', 0.018), 'SC': ('sinc', 0.012), 'TB': ('sinc', 0.014), 'TN': ('sinc', 0.012), 'P90': ('sinc', 0.016),
          'EMG': ('cos', 0.018), 'FISH': ('cos', 0.018)}
 MAG_DB = {'Ceramic': 0.0, 'Alnico 5': -0.8, 'Alnico 5 + Ceramic': -0.4, 'Alnico 2': -2.0, 'CuNiFe': -1.5}    # ecart de flux estime
@@ -55,11 +60,13 @@ def bell(fc, gain_db, Q):
 SCALE = 26.5 * 0.0254                                   # Spira T-407
 F_OPEN = [51.91, 77.78, 103.83, 138.59, 185.00, 233.08, 311.13]   # Drop G#
 V = [2 * SCALE * f0 for f0 in F_OPEN]                   # vitesse de l'onde sur chaque corde (constante sur toute la corde)
+HB_COIL_W = 0.012
 def aperture(kind, d):
     acc = np.zeros_like(f)
     for v in V:
         x = math.pi * f * d / v
-        a = np.cos(x) if kind == 'cos' else np.sinc(x / math.pi)
+        # humbucker : deux bobines a d d'entraxe, chacune avec sa propre fenetre de 12 mm ; simple bobinage : une fenetre
+        a = np.cos(x) * np.sinc(math.pi * f * HB_COIL_W / v / math.pi) if kind == 'cos' else np.sinc(x / math.pi)
         acc += a ** 2
     return np.sqrt(acc / len(V))                        # moyenne en puissance sur les 7 cordes
 
@@ -78,7 +85,7 @@ def estimate(p):
         else:
             a, b, sg = (A_P90, B_P90, SIG_P90) if t == 'P90' else (A_HB, B_HB, SIG_HB)
             L = a * p['Rdc_k'] ** b; prov['L'] = 'estimated'; Lrel = math.expm1(sg)
-        rp = RP['HBc'] if (t == 'HB' and p.get('covered')) else RP[t]
+        rp = RP['HBc'] if (t == 'HB' and p.get('covered')) else (RP['HBcer'] if (t == 'HB' and 'Ceramic' in p.get('magnet', '')) else RP[t])
         H = passive_H(p['Rdc_k'] * 1e3, L, C, rp)
         lvl = 10 * math.log10(L / 6.0) + MAG_DB.get(p.get('magnet', ''), -0.8)
         if p.get('mV'): lvl = 20 * math.log10(p['mV'] / 425) + 10 * math.log10(6.48 / 6.0)   # ancre : Super Distortion
@@ -128,12 +135,12 @@ for p in P:
 # ---------------------------------------------------------------- 6. transfert source -> cible (exemple : Spira chevalet -> chaque cible)
 SRC = E['SRC-SPIRA-B']
 A_src = aperture('cos', 0.018)
-def transfer(tid, lim_db=6.0):
+def transfer(tid, lim_db=10.0):
     t = E[tid]; Ht = t['H']
     At = aperture(t['aperture']['kind'], t['aperture']['d_mm'] / 1e3)
     ar = At / np.maximum(A_src, 1e-6); ar = np.minimum(ar, 10 ** (lim_db / 20))      # creux de l'humbucker source : correction limitee
     T = Ht / SRC['H'] * ar
-    g = 20 * np.log10(np.abs(T)); LIM = 12.0                               # plafond doux du gain correctif (+12 dB) : pas de bruit remonte
+    g = 20 * np.log10(np.abs(T)); LIM = 18.0                               # plafond doux du gain correctif (+18 dB)
     g2 = np.where(g > 0, LIM * np.tanh(g / LIM), g)
     return T * 10 ** ((g2 - g) / 20)
 

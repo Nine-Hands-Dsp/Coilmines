@@ -440,7 +440,18 @@ void CoilminesEditor::drawCalibration (Graphics& g)
     const auto s = layout::screen;
     const Colour dim = amber.withMultipliedBrightness (0.42f), dim2 = amber.withMultipliedBrightness (0.22f);
     const float x0 = s.getX() + 26, top = s.getY();
-    drawText (g, "CALIBRATION", 13.0f, x0, top + 28, white, 0.14f, 1);
+    // guitare active (profil enregistre) : clic = menu des guitares
+    drawText (g, "GUITAR", 10.0f, x0, top + 28, dim, 0.14f, 1);
+    {
+        const auto r = guitarPillRect();
+        g.setColour (Colours::white.withAlpha (0.05f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (amber.withAlpha (0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f);
+        g.setColour (white); g.setFont (Font (FontOptions (medFace).withPointHeight (13.0f)));
+        g.drawText (proc.guitarName(), r.withTrimmedLeft (14).withTrimmedRight (26), Justification::centredLeft, true);
+        Path tri; const float cx = r.getRight() - 14, cy = r.getCentreY();
+        tri.addTriangle (cx - 4.5f, cy - 2.5f, cx + 4.5f, cy - 2.5f, cx, cy + 3.0f);
+        g.setColour (amber); g.fillPath (tri);
+    }
     const char* tabs[2] = { "1  GUITAR", "2  PROFILE" };
     for (int t = 0; t < 2; ++t)
     {
@@ -454,7 +465,7 @@ void CoilminesEditor::drawCalibration (Graphics& g)
 
     if (calTab == 0)
     {
-        drawText (g, "Multimeter at the guitar's jack, volume and tone on 10.  Saved for all projects.", 9.5f, x0, top + 70, dim, 0.02f, 1, false);
+        drawText (g, "Multimeter at the guitar's jack, volume and tone on 10.  Saved with this guitar.", 9.5f, x0, top + 70, dim, 0.02f, 1, false);
         for (int row = 0; row < 5; ++row)
         {
             const auto r = calRowRect (row);
@@ -531,18 +542,21 @@ void CoilminesEditor::drawCalibration (Graphics& g)
         drawText (g, String (md.name) + String::fromUTF8 ("  \xc2\xb7  ") + (calProfPos == 1 ? "BRIDGE" : "NECK") + String::fromUTF8 ("  \xc2\xb7  STEP ") + String (stp + 1) + " / " + String (md.numSteps),
                   10.0f, x0, top + 76, dim, 0.12f, 1);
         const bool pulse = (Time::getMillisecondCounter() / 500) % 2 == 0;
-        g.setColour ((prof.tooQuiet ? red : green).withAlpha (pulse ? 1.0f : 0.35f)); g.fillEllipse (s.getRight() - 112, top + 72, 7, 7);
-        drawText (g, "LISTENING", 9.5f, s.getRight() - 26, top + 76, prof.tooQuiet ? red : green, 0.14f, 2);
+        const bool bad = prof.tooLoud || (prof.tooQuiet && sp.hits >= 0);
+        g.setColour ((bad ? red : green).withAlpha (pulse ? 1.0f : 0.35f)); g.fillEllipse (s.getRight() - 112, top + 72, 7, 7);
+        drawText (g, "LISTENING", 9.5f, s.getRight() - 26, top + 76, bad ? red : green, 0.14f, 2);
         drawText (g, sp.title, 20.0f, s.getCentreX(), top + 120, white, 0.16f, 0);
         drawText (g, sp.hint, 11.0f, s.getCentreX(), top + 148, soft, 0.0f, 0, false);
         const float pr = (float) prof.stepProgress();
         const auto bar = Rectangle<float> (420, 10).withCentre ({ s.getCentreX(), top + 184 });
         g.setColour (dim2); g.fillRoundedRectangle (bar, 5);
         g.setColour (amber); g.fillRoundedRectangle (bar.withWidth (jmax (10.0f, bar.getWidth() * pr)), 5);
-        const String cnt = sp.hits > 0 ? "NOTES / CHORDS  " + String (jmin (prof.hits, sp.hits)) + " / " + String (sp.hits)
-                                        : "PLAYING  " + String (jmin ((int) prof.activeSec, (int) sp.activeSec)) + " / " + String ((int) sp.activeSec) + " S";
+        const String cnt = sp.hits < 0 ? "MEASURING THE NOISE  " + String (jmin (prof.stepTime, sp.seconds), 1) + " / " + String (sp.seconds, 1) + " S"
+                         : sp.hits > 0 ? "NOTES / CHORDS  " + String (jmin (prof.hits, sp.hits)) + " / " + String (sp.hits)
+                                       : "PLAYING  " + String (jmin ((int) prof.activeSec, (int) sp.seconds)) + " / " + String ((int) sp.seconds) + " S";
         drawText (g, cnt, 10.5f, s.getCentreX(), top + 206, amber, 0.12f, 0);
-        if (prof.tooQuiet) drawText (g, "NOTHING HEARD : PLAY LOUDER OR CHECK THE INPUT", 10.0f, s.getCentreX(), top + 230, red, 0.10f, 0);
+        if (prof.tooLoud) drawText (g, "SOUND HEARD : MUTE THE STRINGS", 10.0f, s.getCentreX(), top + 230, red, 0.10f, 0);
+        else if (prof.tooQuiet && sp.hits >= 0) drawText (g, "NOTHING HEARD : PLAY LOUDER OR CHECK THE INPUT", 10.0f, s.getCentreX(), top + 230, red, 0.10f, 0);
         // etapes
         const float sw = (s.getWidth() - 52) / (float) md.numSteps;
         for (int i = 0; i < md.numSteps; ++i)
@@ -617,6 +631,71 @@ Rectangle<float> CoilminesEditor::profCardRect (int m) const
     const auto s = layout::screen;
     const float w = (s.getWidth() - 52 - 24) / 3.0f;
     return { s.getX() + 26 + m * (w + 12), s.getY() + 104, w, 96 };
+}
+
+Rectangle<float> CoilminesEditor::guitarPillRect() const
+{
+    const auto s = layout::screen;
+    return { s.getX() + 26 + 66, s.getY() + 14, 196, 28 };
+}
+
+PopupMenu CoilminesEditor::buildGuitarMenu (int base) const
+{
+    PopupMenu m;
+    const auto names = CoilminesProcessor::guitarNames();
+    const auto cur = proc.guitarName();
+    m.addSectionHeader ("Guitars");
+    for (int i = 0; i < names.size() && i < 90; ++i) m.addItem (base + 10 + i, names[i], true, names[i] == cur);
+    if (names.isEmpty()) m.addItem (base + 9, "(no saved guitar yet)", false);
+    m.addSeparator();
+    m.addItem (base + 1, "Save as new guitar...");
+    m.addItem (base + 2, "Rename \"" + cur + "\"...");
+    m.addItem (base + 3, "New guitar (default values)...");
+    m.addItem (base + 4, "Delete \"" + cur + "\"", names.contains (cur));
+    return m;
+}
+
+void CoilminesEditor::askGuitarName (const String& title, const String& initial, std::function<void (const String&)> done)
+{
+    auto* aw = new AlertWindow (title, "Name of the guitar:", MessageBoxIconType::NoIcon, this);
+    aw->addTextEditor ("name", initial);
+    aw->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
+    aw->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
+    aw->enterModalState (true, ModalCallbackFunction::create ([aw, done] (int r)
+    {
+        if (r != 1) return;
+        const auto name = aw->getTextEditorContents ("name").trim();
+        if (name.isNotEmpty()) done (name);
+    }), true);
+}
+
+void CoilminesEditor::handleGuitarMenu (int item)
+{
+    auto safe = Component::SafePointer<CoilminesEditor> (this);
+    auto after = [safe] (const String& msg) { if (safe != nullptr) { safe->showMessage (msg); safe->askRepaintUnits (layout::screen); } };
+    if (item >= 10)
+    {
+        const auto names = CoilminesProcessor::guitarNames();
+        if (item - 10 < names.size() && proc.loadGuitar (names[item - 10])) after ("GUITAR : " + names[item - 10].toUpperCase());
+        return;
+    }
+    switch (item)
+    {
+        case 1: askGuitarName ("Save guitar", proc.guitarName() + " 2", [safe, after] (const String& n)
+                { if (safe != nullptr && safe->proc.saveGuitarAs (n)) after ("GUITAR SAVED : " + n.toUpperCase()); }); break;
+        case 2: askGuitarName ("Rename guitar", proc.guitarName(), [safe, after] (const String& n)
+                { if (safe != nullptr && safe->proc.renameGuitar (n)) after ("GUITAR RENAMED : " + n.toUpperCase()); }); break;
+        case 3: askGuitarName ("New guitar", "New guitar", [safe, after] (const String& n)
+                { if (safe != nullptr) { safe->proc.newGuitar (n); after ("NEW GUITAR : " + n.toUpperCase()); } }); break;
+        case 4:
+        {
+            const auto cur = proc.guitarName();
+            AlertWindow::showOkCancelBox (MessageBoxIconType::QuestionIcon, "Delete guitar", "Delete the guitar \"" + cur + "\" and its profile?", "Delete", "Cancel", this,
+                ModalCallbackFunction::create ([safe, cur, after] (int r) { if (safe != nullptr && r == 1) { safe->proc.deleteGuitar (cur); after ("GUITAR DELETED"); } }));
+            break;
+        }
+        default: break;
+    }
 }
 
 Rectangle<float> CoilminesEditor::profButtonRect (int b) const
@@ -899,6 +978,7 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
         const auto top = screen.getY();
         for (int t = 0; t < 2; ++t)
             if (Rectangle<float> (screen.getRight() - 26 - 220 + t * 112.0f, top + 16, 104, 24).contains (u)) { h.kind = hCalTab; h.a = t; return h; }
+        if (guitarPillRect().contains (u)) { h.kind = hCalGuitar; return h; }
         if (calTab == 0)
         {
             for (int row = 0; row < 5; ++row)
@@ -990,6 +1070,10 @@ void CoilminesEditor::mouseDown (const MouseEvent& e)
         case hFsAB:       toggleParam ("setB"); repaint (scaled (centred (layout::fsAB, 120, 120))); break;
         case hFsBypass:   toggleParam ("footswitch"); repaint (scaled (centred (layout::fsBypass, 120, 120))); break;
         case hCalTab:     calTab = h.a; askRepaintUnits (layout::screen); break;
+        case hCalGuitar:
+            buildGuitarMenu (0).showMenuAsync (PopupMenu::Options().withMousePosition(),
+                [safe = Component::SafePointer<CoilminesEditor> (this)] (int r) { if (safe != nullptr && r > 0) safe->handleGuitarMenu (r); });
+            break;
         case hCalArrow:   stepCalValue (h.a, h.b); break;
         case hCalPos:     calProfPos = h.a; askRepaintUnits (layout::screen); break;
         case hCalMode:    calMode = h.a; askRepaintUnits (layout::screen); break;
@@ -1143,6 +1227,7 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
         menu.addSubMenu (slotNames[s], sub);
     }
     menu.addItem (95, calOpen ? "Close calibration" : "Calibration...");
+    menu.addSubMenu ("Guitar  (" + proc.guitarName() + ")", buildGuitarMenu (5000));
     menu.addSeparator();
 
     PopupMenu midi;
@@ -1181,6 +1266,7 @@ void CoilminesEditor::showContextMenu (int learnIdx)
             if (r == NineHandsWindow::idLatch || r == NineHandsWindow::idMomentary) ed.setChoice ("midiFsMode", r == NineHandsWindow::idMomentary ? 1 : 0);
             else if (r == 90) ed.askSavePreset();
             else if (r == 95) { ed.calOpen = ! ed.calOpen; ed.repaint(); }
+            else if (r >= 5000 && r < 5200) ed.handleGuitarMenu (r - 5000);
             else if (r >= 100 && r < 1000) pr.applyFactoryPreset (r - 100);
             else if (r >= 3000 && r < 3800) ed.setChoice (slotIds[(r - 3000) / 200], (r - 3000) % 200);
             else if (r >= 2000 && r < 2000 + users.size()) pr.loadUserPreset (users[r - 2000]);

@@ -75,7 +75,7 @@ int main (int argc, char** argv)
     {
         Random rnd ((int64) seed);
         const double open[7] = { 51.91, 77.78, 103.83, 138.59, 185.00, 233.08, 311.13 };
-        std::vector<float> y ((size_t) (sr * 1.5), 0.0f);           // 1,5 s de silence au debut (plancher de bruit)
+        std::vector<float> y ((size_t) (sr * 3.0), 0.0f);           // 3 s de silence au debut (etape SILENCE)
         auto pluck = [&] (std::vector<float>& out, size_t at, double f, double amp, double dur)
         {
             const int P = jmax (2, (int) std::round (sr / f));
@@ -160,7 +160,7 @@ int main (int argc, char** argv)
     };
     const char* modeNames[3] = { "QUICK", "STANDARD", "EXPERT" };
     unsigned seed = 11;
-    for (const Truth tr : { Truth { 4.0, 300e3 }, Truth { 7.0, 450e3 }, Truth { 11.0, 900e3 } })
+    for (const Truth tr : { Truth { 2.6, 1.5e6 }, Truth { 4.0, 300e3 }, Truth { 7.0, 550e3 }, Truth { 11.0, 900e3 } })
         for (int mode : { 0, 1, 2 })
         {
             runTake (makeTake (tr, mode, seed++), mode);
@@ -174,7 +174,7 @@ int main (int argc, char** argv)
             std::cout << "PROFIL " << modeNames[mode] << "  vrai micro L " << tr.L << " H, Rp " << tr.Rp / 1e3 << " k, pic " << (int) tp << " Hz  ->  "
                       << r.message << "  pic " << (int) r.peakHz << " Hz (" << String ((r.peakHz / tp - 1) * 100, 1) << " %)  L " << String (r.L, 2)
                       << "  Rp " << (int) (r.Rp / 1e3) << " k  fit " << String (r.fitDb, 2) << " dB  confiance " << r.confidence
-                      << "  plafond " << (int) r.ceilHz << " Hz  ecart de reponse max " << String (worst, 2) << " dB" << std::endl;
+                      << "  stab " << String (r.stability, 2) << " dB  plafond " << (int) r.ceilHz << " Hz  ecart de reponse max " << String (worst, 2) << " dB" << std::endl;
             if (getenv ("COIL_DEBUG") != nullptr)
                 for (size_t i = 0; i < r.rawFreqs.size(); i += 3)
                 {
@@ -184,6 +184,26 @@ int main (int argc, char** argv)
                 }
             if (! r.ok || std::abs (r.peakHz / tp - 1) > (mode == 0 ? 0.35 : 0.12)) ++failures;
         }
+
+    // ------------------------------------------------------------------ 2b) guitares enregistrees (nom, sauvegarde, rechargement)
+    {
+        auto c0 = proc.calibration();
+        proc.saveGuitarAs ("Test Guitar A");
+        auto c = proc.calibration(); c.dcrBridge = 15.55; proc.setCalibration (c);
+        proc.newGuitar ("Test Guitar B");
+        const bool okNew = proc.calibration().dcrBridge == 12.0 && proc.guitarName() == "Test Guitar B";
+        const bool okLoad = proc.loadGuitar ("Test Guitar A") && std::abs (proc.calibration().dcrBridge - 15.55) < 1e-6;
+        proc.renameGuitar ("Test Guitar A2");
+        const bool okRename = CoilminesProcessor::guitarNames().contains ("Test Guitar A2") && ! CoilminesProcessor::guitarNames().contains ("Test Guitar A");
+        MemoryBlock st; proc.getStateInformation (st);
+        proc.loadGuitar ("Test Guitar B");
+        proc.setStateInformation (st.getData(), (int) st.getSize());
+        const bool okState = proc.guitarName() == "Test Guitar A2";
+        proc.deleteGuitar ("Test Guitar A2"); proc.deleteGuitar ("Test Guitar B");
+        std::cout << "GUITARES : nouvelle " << okNew << "  rechargement " << okLoad << "  renommage " << okRename << "  projet " << okState << std::endl;
+        if (! (okNew && okLoad && okRename && okState)) ++failures;
+        c0.name = "Spira T-407"; proc.setCalibration (c0);
+    }
 
     // ------------------------------------------------------------------ 3) captures
     {

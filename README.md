@@ -41,7 +41,9 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 ## Calibrage (touche CAL)
 
-**Onglet 1 · GUITAR** : valeurs mesurées au multimètre, enregistrées pour tous les projets (`Nine Hands DSP/Coilmines/Guitar calibration.xml`).
+**Guitares enregistrées** : en haut du calibrage, clic sur le nom de la guitare (ou clic droit > Guitar) : choisir une guitare, l'enregistrer sous un nouveau nom, la renommer, en créer une nouvelle ou la supprimer. Le calibrage et le profil sont enregistrés dans la guitare active (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`), et le projet recharge sa guitare à l'ouverture.
+
+**Onglet 1 · GUITAR** : valeurs mesurées au multimètre.
 - résistance (DCR) du micro chevalet et du micro manche, mesurée au jack de la guitare, volume et tonalité à fond ;
 - valeur des potards, impédance d'entrée de la carte son (SSL 18 : 1 MΩ), longueur du câble.
 
@@ -50,15 +52,17 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
   - **QUICK** (environ 20 s) : jeu libre ; estimation rapide.
   - **STANDARD** (environ 1 min) : notes seules sur toutes les cordes, puis accords.
   - **EXPERT** (environ 2 min) : cordes à vide, milieu du manche, haut du manche, puis accords.
-- START : l'écran guide étape par étape et compte les notes reconnues ; le son passe normalement.
-- Analyse : spectre des attaques (la corde y a encore tous ses aigus), souffle mesuré dans les silences retiré, puis ajustement de la résonance et des pertes du micro. L'écran montre la réponse déduite du jeu et le modèle, le pic, la confiance et la zone de bruit (au-dessus, Coilmines ne remonte jamais le son).
+- START : 2,5 s de silence (cordes étouffées, mesure du souffle), puis l'écran guide étape par étape et compte les notes reconnues ; le son passe normalement.
+- Analyse : pour chaque attaque (la corde y a encore tous ses aigus), souffle retiré et niveau ramené à 0 dB vers 1 kHz ; médiane de toutes les attaques bande par bande ; puis ajustement de la résonance et des pertes du micro. La confiance compare deux profils faits chacun sur la moitié des attaques. L'écran montre la réponse déduite du jeu et le modèle, le pic, la confiance et la zone de bruit (au-dessus, Coilmines ne remonte jamais le son).
 - **KEEP** adopte le profil : le badge de l'écran passe de ESTIMATED à PROFILED.
 
 ## Modèle
 
 - Circuit équivalent de chaque micro : R_dc, inductance L avec pertes par courants de Foucault (R_p), capacité propre, chargé par les potards, l'entrée et le câble.
 - Effet d'ouverture (humbucker à deux rangées de pôles, simple bobinage, P-90) calculé corde par corde pour une 7 cordes 26,5" en Drop G♯.
-- Gain correctif plafonné en douceur (+12 dB) : pas de bruit remonté dans l'extrême aigu.
+- Pertes par courants de Foucault par construction (humbucker ouvert alnico / céramique, capoté, simple bobinage, Tele, P-90), sources dans `tools/catalog/MODELE_SCIENTIFIQUE_COILMINES.md`.
+- Ouverture du humbucker : deux bobines espacées de 18 mm, chacune avec sa propre fenêtre.
+- Gain correctif plafonné en douceur (+18 dB), et jamais de remontée au-dessus de la zone de bruit mesurée par le profil.
 - Filtre à phase minimale (convolution, latence nulle), recalculé à chaque réglage.
 - Catalogue, sources et méthodes de calcul : `tools/catalog/` (`MODELE_SCIENTIFIQUE_COILMINES.md`, `catalogue_src.py`, `modele.py`). `PickupCatalog.h` est généré par `gen_catalog.py`.
 
@@ -66,9 +70,10 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publiée à chaque version). Anti-gel v2 appliqué (rendu logiciel sous Windows, caches reconstruits par le timer, aucun appel à l'hôte depuis le thread audio).
 
-`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du profil par écoute sur un jeu simulé passé dans trois micros connus (pic retrouvé à ±11 % en STANDARD et EXPERT), captures dans `design/`. `tools/hosttest` charge le VST3 compilé comme un DAW et mesure l'effet de chaque micro sur une DI. `tools/art/make_art.py` génère le fond, les pièces photo et `Layout.h`.
+`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du profil par écoute sur un jeu simulé passé dans trois micros connus (quatre micros, du humbucker chargé au simple bobinage : réponse retrouvée à 1,6 dB près), captures dans `design/`. `tools/hosttest` charge le VST3 compilé comme un DAW et mesure l'effet de chaque micro sur une DI. `tools/art/make_art.py` génère le fond, les pièces photo et `Layout.h`.
 
 ## Historique
 
+- **1.2.0** : guitares enregistrées et nommées (calibrage et profil) ; profil revu (silence mesuré, médiane des attaques, confiance par demi-jeux) ; moteur revu : pertes des micros selon leur construction, ouverture réelle du humbucker, correction plafonnée à +18 dB au lieu de +12 dB (l'écart humbucker / simple bobinage n'est plus écrasé).
 - **1.1.0** : la touche CAL fait le profil du micro en écoutant la guitare (QUICK, STANDARD, EXPERT) à la place du balayage ; plus de remontée du souffle au-dessus de la zone de bruit ; MATCH LEVEL coupé dans les presets d'usine (l'écart de sortie entre micros s'entend).
 - **1.0.0** : première version. 58 micros, positions NECK / BOTH / BRIDGE, jeux A / B, calibrage par multimètre et par balayage.
