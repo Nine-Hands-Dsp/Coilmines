@@ -113,7 +113,7 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
     ch ("bNeck",   "Target B Neck",   targets, targetIndexOf (d.bNeck));
     bl ("setB", "A / B", false);
     ch ("voice", "Voice", { "1", "2", "3" }, d.voice);
-    fl ("morph",  "Morph",  { 0.0f, 100.0f, 0.01f }, d.morph, pct);
+    fl ("morph",  "Morph",  { 0.0f, 200.0f, 0.01f }, d.morph, pct);     // > 100 % : caractere du micro cible intensifie
     fl ("magnet", "Magnet", { -100.0f, 100.0f, 0.01f }, d.magnet, spct);
     fl ("body",   "Body",   { -100.0f, 100.0f, 0.01f }, d.body, spct);
     fl ("chime",  "Chime",  { -100.0f, 100.0f, 0.01f }, d.chime, spct);
@@ -258,7 +258,7 @@ void CoilminesProcessor::updateModel (bool force)
     const auto src = sourceSlot (position), dst = targetSlot (position, setB), dstOther = targetSlot (position, ! setB);
     auto ir = designer.design ([&] (double f)
     {
-        double db = sh.morph * coil::correctionDb (src, dst, g, f);
+        double db = coil::morphDb (coil::correctionDb (src, dst, g, f), sh.morph);
         return db + coil::shelfDb (f, 160.0, sh.bodyDb, false) + coil::shelfDb (f, 4200.0, sh.chimeDb, true);
     }, sr);
     // niveau (Match Level ou ecart reel), calcule sur la grille d'affichage

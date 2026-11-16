@@ -286,6 +286,18 @@ int main (int argc, char** argv)
         proc.cancelProfile(); proc.calState = CoilminesProcessor::calIdle;
     }
 
+    // ------------------------------------------------------------------ 2c) MORPH > 100 % : caractere intensifie
+    {
+        proc.applyFactoryPreset (11);                    // Strat Vintage
+        proc.setParamValue ("match", 1.0f);
+        auto at = [&] (double fq) { const auto& d = proc.display(); size_t k = 0; while (k + 1 < d.freqs.size() && d.freqs[k] < fq) ++k; return d.db[k]; };
+        proc.setParamValue ("morph", 100.0f); pump (6); const double a100 = at (5000) - at (500);
+        proc.setParamValue ("morph", 200.0f); pump (6); const double a200 = at (5000) - at (500);
+        std::cout << "MORPH : ecart 5 kHz / 500 Hz = " << String (a100, 1) << " dB a 100 %, " << String (a200, 1) << " dB a 200 %" << std::endl;
+        if (! (a200 > a100 * 1.35)) ++failures;
+        proc.setParamValue ("morph", 100.0f); proc.setParamValue ("match", 0.0f); pump (4);
+    }
+
     // ------------------------------------------------------------------ 2b) guitares enregistrees (nom, sauvegarde, rechargement)
     {
         auto c0 = proc.calibration();

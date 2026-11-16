@@ -129,7 +129,7 @@ struct Slot
 
 struct Shape
 {
-    float morph = 1.0f;                  // 0 = DI d'origine, 1 = micro cible
+    float morph = 1.0f;                  // 0 = DI d'origine, 1 = micro cible, 2 = caractere intensifie
     float bodyDb = 0, chimeDb = 0, magnetDb = 0, outputDb = 0;
     bool matchLevel = true;
 };
@@ -170,15 +170,23 @@ inline double shelfDb (double f, double fc, double gainDb, bool high)
     return high ? gainDb * x / (1.0 + x) : gainDb / (1.0 + x);
 }
 
+// MORPH : 0 = DI d'origine, 1 = micro cible, jusqu'a 2 = caractere du micro cible intensifie (ecart double, en dB).
+// Au-dela de 1, la remontee totale reste plafonnee en douceur a +30 dB (et jamais au-dessus du plafond de bruit du profil).
+inline double morphDb (double correction, double morph)
+{
+    const double d = morph * correction;
+    return morph > 1.0 ? softLimitDb (d, 30.0) : d;
+}
+
 // courbe complete (dB) : correction x morph + Body + Chime + niveaux
 struct CurveResult { std::vector<double> freqs, db; double levelDb = 0; };
 
 inline CurveResult fullCurve (const Slot& src, const Slot& dst, const GuitarSetup& g, const Shape& sh, const std::vector<double>& freqs)
 {
     CurveResult r; r.freqs = freqs; r.db.resize (freqs.size());
-    for (size_t i = 0; i < freqs.size(); ++i) r.db[i] = sh.morph * correctionDb (src, dst, g, freqs[i]);
+    for (size_t i = 0; i < freqs.size(); ++i) r.db[i] = morphDb (correctionDb (src, dst, g, freqs[i]), sh.morph);
     // niveau : Match Level egalise le niveau moyen ; sinon ecart reel de sortie entre les micros
-    double lvl = sh.matchLevel ? -weightedLevelDb (freqs, r.db) : sh.morph * (dst.levelDb() - src.levelDb());
+    double lvl = sh.matchLevel ? -weightedLevelDb (freqs, r.db) : std::clamp (sh.morph * (dst.levelDb() - src.levelDb()), -12.0, 12.0);
     lvl += sh.magnetDb + sh.outputDb;
     for (size_t i = 0; i < freqs.size(); ++i)
         r.db[i] += lvl + shelfDb (freqs[i], 160.0, sh.bodyDb, false) + shelfDb (freqs[i], 4200.0, sh.chimeDb, true);
