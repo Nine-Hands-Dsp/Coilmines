@@ -10,6 +10,7 @@ using namespace juce;
 static const CoilPreset factoryPresets[] =
 {
     //  nom                     A chevalet  A manche   B chevalet  B manche   voix morph magnet body chime out  match
+    { "Default",                "NONE",     "NONE",    "NONE",     "NONE",    0, 100,  0,  0,  0, 0, false },   // aucun micro cible : la guitare brute
     { "Nazgul 7 Metal",         "PM-022",   "PM-023",  "PM-058",   "PM-021",  0, 100,  0,  0,  0, 0, false },
     { "JB / Jazz",              "PM-016",   "PM-017",  "PM-019",   "PM-018",  0, 100,  0,  0,  0, 0, false },
     { "Vintage PAF",            "PM-002",   "PM-001",  "PM-056",   "PM-055",  0, 100,  0,  0,  0, 0, false },
@@ -55,6 +56,7 @@ String CoilminesProcessor::pickupLabel (int c, bool withPos)
 int CoilminesProcessor::targetIndexOf (const char* id)
 {
     const auto& l = targetList();
+    if (String (id) == "NONE") return noneIndex();
     for (int i = 0; i < l.size(); ++i) if (String (coil::pickups[l[i]].id) == id) return i;
     return 0;
 }
@@ -106,6 +108,7 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
 
     StringArray targets;
     for (int c : targetList()) targets.add (pickupLabel (c));
+    targets.add ("None (source)");                       // en dernier : les projets existants gardent leurs index
     ch ("position", "Position", { "Neck", "Both", "Bridge" }, 2);
     ch ("aBridge", "Target A Bridge", targets, targetIndexOf (d.aBridge));
     ch ("aNeck",   "Target A Neck",   targets, targetIndexOf (d.aNeck));
@@ -223,10 +226,16 @@ coil::Slot CoilminesProcessor::sourceSlot (int position) const
 coil::Slot CoilminesProcessor::targetSlot (int position, bool setB) const
 {
     const auto& l = targetList();
-    auto pick = [&] (int rawIdx) { return l[jlimit (0, l.size() - 1, roundToInt (raw[rawIdx]->load()))]; };
+    // -1 : aucun micro cible (None) -> le micro d'origine reste a sa place
+    auto pick = [&] (int rawIdx) { const int i = roundToInt (raw[rawIdx]->load()); return i >= l.size() ? -1 : l[jlimit (0, l.size() - 1, i)]; };
     const int bridge = pick (setB ? rBB : rAB), neck = pick (setB ? rBN : rAN);
+    const auto src = sourceSlot (position);
     coil::Slot s; s.voice = roundToInt (raw[rVoice]->load());
-    auto put = [&] (int i, int c) { s.defs[i] = &coil::pickups[c]; s.coils[i] = coil::fromDef (coil::pickups[c]); };
+    auto put = [&] (int i, int c)
+    {
+        if (c < 0) { s.defs[i] = src.defs[i]; s.coils[i] = src.coils[i]; }
+        else { s.defs[i] = &coil::pickups[c]; s.coils[i] = coil::fromDef (coil::pickups[c]); }
+    };
     if (position == 1) { s.n = 2; put (0, neck); put (1, bridge); }
     else { s.n = 1; put (0, position == 2 ? bridge : neck); }
     return s;
@@ -277,6 +286,9 @@ void CoilminesProcessor::updateModel (bool force)
     disp.sourceState = disp.calibrated ? "PROFILED" : "ESTIMATED";
     auto name = [&] (const coil::Slot& s)
     {
+        bool allSrc = true;
+        for (int i = 0; i < s.n; ++i) if (s.defs[i] != nullptr && s.defs[i] - coil::pickups >= coil::numSources) allSrc = false;
+        if (allSrc) return String ("NO TARGET  (SOURCE)");
         if (s.n == 2) return String (s.defs[1]->model) + " + " + String (s.defs[0]->model);
         return String (s.defs[0]->brand) + " " + String (s.defs[0]->model);
     };
@@ -796,7 +808,7 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
             for (int i = 0; i < numLearn; ++i) ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + learnDef (i).id, -1)));
             uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
             apvts.replaceState (state);
-            setName (state.getProperty ("presetName", "Nazgul 7 Metal").toString(), (int) state.getProperty ("presetFactory", 0));
+            setName (state.getProperty ("presetName", "Default").toString(), (int) state.getProperty ("presetFactory", 0));
             modified = (bool) state.getProperty ("presetModified", false);
             // guitare du projet : rechargee si elle est enregistree et differente de la guitare active
             const String g = state.getProperty ("guitar", String()).toString();

@@ -1203,6 +1203,8 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     {
         PopupMenu sub; String brand; PopupMenu brandMenu;
         const int cur = roundToInt (proc.plain (slotIds[s]));
+        sub.addItem (3000 + s * 200 + CoilminesProcessor::noneIndex(), "None  (source pickup, raw)", true, cur == CoilminesProcessor::noneIndex());
+        sub.addSeparator();
         for (int i = 0; i <= l.size(); ++i)
         {
             const String b = i < l.size() ? String (coil::pickups[l[i]].brand) : String();
