@@ -1,0 +1,286 @@
+# Notice Coilmines (NINE HANDS | DSP), francais uniquement, couverture noire « minimale » (gabarit commun a toutes les notices).
+# Usage : python3 tools/manual.py <dossier des captures (capture_facade.png, capture_cal_*.png)> docs/Coilmines_Notice_FR_v<version>.pdf
+import os, sys, json, shutil, subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.lib import colors
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import (BaseDocTemplate, PageTemplate, NextPageTemplate, Frame, Paragraph, Spacer, Image as RLImage,
+                                Table, TableStyle, PageBreak, KeepTogether)
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = sys.argv[1]
+OUT = sys.argv[2]
+VERSION = "1.0.0"
+TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
+ASSETS = os.path.join(ROOT, "tools", "manual_assets")
+FONTS = os.path.join(ASSETS, "fonts")
+for n, f in (("Pop", "Poppins-Regular"), ("PopL", "Poppins-Light"), ("PopM", "Poppins-Medium"), ("PopB", "Poppins-Bold"),
+             ("Title", "BarlowCondensed-ExtraBold")):
+    pdfmetrics.registerFont(TTFont(n, os.path.join(FONTS, f + ".ttf")))
+
+ACC = colors.HexColor("#CD8C5C"); ACC_L = colors.HexColor("#E8B48C")       # cuivre de la facade
+DARK = colors.HexColor("#1C1A20"); GREY = colors.HexColor("#5F5A68"); LIGHT = colors.HexColor("#F6EEE8")
+LOGO_PNG = os.path.join(ASSETS, "nine_hands_logo_blanc.png")
+
+# catalogue chiffre (meme source que PickupCatalog.h)
+CAT = os.path.join(ROOT, "tools", "catalog")
+subprocess.run([sys.executable, os.path.join(CAT, "modele.py"), os.path.join(TMP, "cat")], check=True, stdout=subprocess.DEVNULL)
+catalogue = json.load(open(os.path.join(TMP, "cat", "catalogue_coilmines.json")))["pickups"]
+
+# ---------------------------------------------------------------- illustrations (rendus reels du plugin)
+def shot(name): return Image.open(os.path.join(SHOTS, name)).convert("RGB")
+src = shot("capture_facade.png")
+k = src.height / 900.0                                         # repere du plugin : 1175 x 900 unites
+marks = [(1, 360, 70), (2, 84, 225), (3, 62, 412), (4, 238, 412), (5, 252, 150), (6, 318, 146), (7, 612, 146), (8, 587, 300),
+         (9, 925, 150), (10, 1088, 292), (11, 1094, 484), (12, 88, 600), (13, 312, 606), (14, 535, 606), (15, 758, 606),
+         (16, 972, 600), (17, 255, 806), (18, 920, 806)]
+ann = src.copy(); dr = ImageDraw.Draw(ann)
+fnt = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), int(15 * k))
+for n, x, y in marks:
+    cx, cy, r = x * k, y * k, 13 * k
+    dr.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255), outline=(205, 140, 92), width=int(2.5 * k))
+    dr.text((cx, cy + 1), str(n), font=fnt, fill=(28, 26, 32), anchor="mm")
+ann.save(os.path.join(TMP, "annotated.png"))
+def crop_u(im, box): kk = im.height / 900.0; return im.crop(tuple(int(v * kk) for v in box))
+SCR = (288, 138, 887, 532)
+crop_u(shot("capture_cal_guitar.png"), SCR).save(os.path.join(TMP, "cal_guitar.png"))
+crop_u(shot("capture_cal_sweep.png"), SCR).save(os.path.join(TMP, "cal_sweep.png"))
+crop_u(shot("capture_cal_result.png"), SCR).save(os.path.join(TMP, "cal_result.png"))
+crop_u(shot("capture_fluence_both.png"), (40, 140, 1140, 532)).save(os.path.join(TMP, "both.png"))
+crop_u(src, (980, 230, 1100, 530)).save(os.path.join(TMP, "keys.png"))
+
+# couverture : pedale detouree avec le canal alpha du fond (boitier + jacks), reflet au sol, halo cuivre tres doux
+bg_a = Image.open(os.path.join(ROOT, "assets", "background.png")).split()[3].resize(src.size, Image.LANCZOS)
+cut = Image.new("RGBA", src.size, (0, 0, 0, 0)); cut.paste(src, (0, 0), bg_a)
+cut = cut.crop(cut.getbbox()); cw, ch = cut.size
+pad = int(cw * 0.16)
+canvas = Image.new("RGBA", (cw + 2 * pad, int(ch * 1.30) + pad), (0, 0, 0, 255))
+yy, xx = np.mgrid[0:canvas.height, 0:canvas.width].astype(np.float64)
+gcx, gcy = canvas.width / 2, pad + ch * 0.45
+glow = np.exp(-(((xx - gcx) / (cw * 0.62)) ** 2 + ((yy - gcy) / (ch * 0.48)) ** 2)) * 30
+edge = np.clip(np.minimum.reduce([xx, canvas.width - 1 - xx, yy, canvas.height - 1 - yy]) / (pad * 0.9), 0, 1)
+glow *= edge ** 2
+halo = np.dstack([glow * 0.80, glow * 0.55, glow * 0.36, np.full_like(glow, 255)]).astype(np.uint8)
+canvas = Image.alpha_composite(canvas, Image.fromarray(halo, "RGBA"))
+refl = cut.transpose(Image.FLIP_TOP_BOTTOM); ra = np.array(refl).astype(np.float64)
+fade = np.clip(1 - np.arange(refl.height) / (refl.height * 0.22), 0, 1) ** 1.6 * 0.22
+ra[..., 3] *= fade[:, None]
+canvas.alpha_composite(Image.fromarray(ra.astype(np.uint8), "RGBA"), (pad, pad + ch + 6))
+canvas.alpha_composite(cut, (pad, pad))
+canvas = canvas.crop((0, 0, canvas.width, pad + int(ch * 1.20)))
+cover = os.path.join(TMP, "cover.png"); canvas.convert("RGB").save(cover)
+
+def img(name, width):
+    path = os.path.join(TMP, name); im = Image.open(path); return RLImage(path, width=width, height=width * im.height / im.width)
+
+st = {
+    "h1": ParagraphStyle("h1", fontName="PopB", fontSize=20, leading=24, textColor=ACC, spaceAfter=8, spaceBefore=4, keepWithNext=1),
+    "h2": ParagraphStyle("h2", fontName="PopM", fontSize=13, leading=17, textColor=DARK, spaceAfter=4, spaceBefore=10, keepWithNext=1),
+    "p": ParagraphStyle("p", fontName="Pop", fontSize=9.6, leading=14, textColor=DARK, spaceAfter=5),
+    "tip": ParagraphStyle("tip", fontName="Pop", fontSize=9.0, leading=12.4, textColor=DARK, spaceAfter=3),
+    "small": ParagraphStyle("small", fontName="Pop", fontSize=8.2, leading=11.5, textColor=GREY),
+    "cell": ParagraphStyle("cell", fontName="Pop", fontSize=8.4, leading=11, textColor=DARK),
+    "cellb": ParagraphStyle("cellb", fontName="PopM", fontSize=8.4, leading=11, textColor=DARK),
+    "cells": ParagraphStyle("cells", fontName="Pop", fontSize=7.4, leading=9.4, textColor=DARK),
+    "cellbs": ParagraphStyle("cellbs", fontName="PopM", fontSize=7.4, leading=9.4, textColor=DARK),
+}
+def P(t, s="p"): return Paragraph(t, st[s])
+def bullets(items, s="p"): return [P("&bull;&nbsp;&nbsp;" + i, s) for i in items]
+def table(rows, widths, header=True, small=False):
+    data = [[P(c, ("cellbs" if small else "cellb") if (header and r == 0) else ("cells" if small else "cell")) for c in row] for r, row in enumerate(rows)]
+    t = Table(data, colWidths=widths, repeatRows=1 if header else 0)
+    style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#E6D8CC")),
+             ("TOPPADDING", (0, 0), (-1, -1), 2 if small else 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 2 if small else 3)]
+    if header: style += [("BACKGROUND", (0, 0), (-1, 0), LIGHT), ("LINEBELOW", (0, 0), (-1, 0), 0.8, ACC)]
+    t.setStyle(TableStyle(style)); return t
+
+# ---------------------------------------------------------------- contenu (identique aux presets de PluginProcessor.cpp)
+NAMES = {p["id"]: p["brand"] + " " + p["model"] for p in catalogue}
+FACTORY = [
+    ("Nazgul 7 Metal", "PM-022", "PM-023", "PM-058", "PM-021", "Le duo métal moderne de Seymour Duncan pour 7 cordes ; jeu B : JB 7 au chevalet."),
+    ("JB / Jazz", "PM-016", "PM-017", "PM-019", "PM-018", "Le classique rock et hard rock ; jeu B plus saturé (Distortion) avec un '59 au manche."),
+    ("Vintage PAF", "PM-002", "PM-001", "PM-056", "PM-055", "Humbuckers Gibson : 498T / 490R, puis '57 Classic et Burstbucker Pro."),
+    ("EMG 81 / 85", "PM-033", "PM-034", "PM-035", "PM-034", "Les actifs métal : compression naturelle, aigus serrés."),
+    ("EMG 7 Strings", "PM-036", "PM-038", "PM-037", "PM-038", "EMG 81-7, 85-7 et 707 pour 7 cordes."),
+    ("Fluence Modern 7", "PM-041", "PM-042", "PM-039", "PM-040", "Fishman Fluence Modern 7 cordes, céramique au chevalet ; VOICE 1 à 3."),
+    ("Fluence Classic", "PM-044", "PM-043", "PM-045", "PM-043", "Fluence Classic Humbucker (voix 2 au départ), jeu B : Tim Henson."),
+    ("Bare Knuckle Heavy", "PM-046", "PM-047", "PM-050", "PM-051", "Aftermath puis Nailbomb : attaque, grave serré."),
+    ("BKP Juggernaut", "PM-048", "PM-049", "PM-052", "PM-051", "Juggernaut, puis Painkiller au chevalet."),
+    ("DiMarzio Classic", "PM-026", "PM-027", "PM-029", "PM-030", "Super Distortion / PAF 36th, puis Tone Zone / Air Norton."),
+    ("DiMarzio Modern", "PM-031", "PM-032", "PM-029", "PM-028", "D Activator / LiquiFire, puis Tone Zone / Evolution."),
+    ("Strat Vintage", "PM-008", "PM-006", "PM-011", "PM-009", "Simples bobinages Fender Pure Vintage '59, puis Tex-Mex."),
+    ("Tele", "PM-013", "PM-012", "PM-015", "PM-014", "Pure Vintage '64, puis Shaw Hot 50's."),
+    ("P-90 & Wide Range", "PM-005", "PM-004", "PM-057", "PM-004", "Gibson P-90 ; jeu B : Fender CuNiFe Wide Range au chevalet."),
+]
+
+W = A4[0] - 36 * mm
+def story():
+    f = [NextPageTemplate("p"), Spacer(1, 1), PageBreak()]
+    f.append(P("1. Présentation", "h1"))
+    f.append(P("<b>Coilmines</b> change le micro de votre guitare sans la démonter. Le plugin part de la DI, retire la signature électrique du micro d'origine et applique celle d'un des <b>58 micros</b> de son catalogue : Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson et Fender, versions 7 cordes comprises."))
+    f.append(P("Le nouveau micro prend <b>la place exacte</b> de celui qui joue : chevalet, manche, ou les deux en position milieu. Coilmines ne déplace pas un micro sur la corde (cet effet de position n'est pas réversible) ; il remplace le micro, comme si vous l'aviez monté dans votre guitare."))
+    f.append(P("Chaque micro est décrit par ses valeurs physiques : résistance, inductance, capacité, pertes dans le métal, type d'aimant, et pour les actifs leur fréquence de résonance. Les valeurs publiées ou mesurées ont été rassemblées avec leurs sources ; celles qui manquaient ont été <b>calculées</b> (voir la section 10). Le micro d'origine de la guitare (Spira T-407, Villain céramique) est <b>estimé</b>, jusqu'à ce que le calibrage le mesure."))
+    f.append(P("2. Installation", "h1"))
+    for h, x in [("Windows", "Copiez <i>Coilmines.vst3</i> dans <i>C:\\Program Files\\Common Files\\VST3</i>."),
+                 ("macOS", "Copiez <i>Coilmines.vst3</i> dans <i>~/Library/Audio/Plug-Ins/VST3</i>, puis une seule fois dans le Terminal : <i>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Coilmines.vst3</i> (retire la quarantaine du téléchargement)."),
+                 ("Reaper", "Options &gt; Preferences &gt; Plug-ins &gt; VST &gt; <b>Re-scan</b>. Le plugin s'appelle <b>Coilmines (NINE HANDS | DSP)</b>. Placez-le <b>en premier</b> sur la piste guitare : avant les pédales, Ampire et Impulse.")]:
+        f.append(P(h, "h2")); f.append(P(x))
+    f.append(P("Premiers pas", "h2"))
+    f += bullets(["Mettez l'inverseur <b>POSITION</b> comme le sélecteur de la guitare (BRIDGE pour le micro chevalet).",
+                  "Chargez <b>Nazgul 7 Metal</b>, jouez, puis basculez avec le footswitch <b>A / B</b> pour comparer deux micros.",
+                  "Entrez la résistance de vos micros dans le calibrage (touche <b>CAL</b>), puis faites le balayage quand vous aurez la bobine (section 7)."])
+    f.append(PageBreak())
+    f.append(P("3. Vue d'ensemble", "h1"))
+    f.append(img("annotated.png", W * 0.9))
+    rows = [["N°", "Commande", "Rôle"],
+            ["1", "Barre de presets", "preset en cours, flèches précédent / suivant, clic = menu ; valeurs en direct pendant un réglage"],
+            ["2", "POSITION", "NECK / BOTH / BRIDGE : à régler comme le sélecteur de la guitare"],
+            ["3", "MATCH LEVEL", "haut : niveau perçu égalisé entre micros ; bas : écart réel de sortie conservé"],
+            ["4", "PEAK PROTECT", "haut : limite douce à −1 dBFS"],
+            ["5", "VU-mètre IN", "niveau de la DI"], ["6", "SOURCE", "micro d'origine et son état : ESTIMATED ou CALIBRATED"],
+            ["7", "TARGET", "micro cible ; clic : tambour de choix"], ["8", "Courbe", "correction appliquée (trait plein) et celle de l'autre jeu (pointillés)"],
+            ["9", "VU-mètre OUT", "niveau de sortie"], ["10", "VOICE 1-2-3", "voix des Fishman Fluence (grisées pour les autres micros)"],
+            ["11", "CAL", "ouvre / ferme le calibrage dans l'écran (touche allumée quand il est ouvert)"],
+            ["12", "MORPH", "0 à 100 % : du micro d'origine au micro cible"], ["13", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort"],
+            ["14", "BODY", "−6 à +6 dB autour de 160 Hz"], ["15", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["16", "OUTPUT", "−12 à +12 dB"],
+            ["17", "Footswitch A / B", "jeu A ou jeu B de micros cibles (anneau allumé = jeu B)"],
+            ["18", "Footswitch BYPASS", "effet / bypass (anneau allumé = Coilmines actif)"]]
+    f.append(Spacer(1, 3 * mm)); f.append(table(rows, [10 * mm, 36 * mm, W - 46 * mm], small=True))
+    f.append(PageBreak())
+    f.append(P("4. Le principe", "h1"))
+    f.append(P("Un micro passif est une bobine : une résistance (DCR), une inductance (L) qui fixe surtout la hauteur de sa résonance, une petite capacité propre, et des <b>pertes dans le métal</b> (capot, plaque, pôles) qui arrondissent cette résonance. Il est chargé par les potards, l'entrée de la carte son et le câble. Le tout forme un filtre qui donne au micro son caractère : bosse de présence, chute des aigus."))
+    f.append(P("Coilmines calcule ce filtre pour le micro d'origine et pour le micro cible, dans <b>votre</b> guitare (mêmes potards, même câble, même entrée), retire le premier et applique le second. Il ajoute l'<b>ouverture</b> du micro : un humbucker additionne deux rangées de pôles espacées d'environ 18 mm, ce qui creuse les aigus d'une façon qui dépend de la corde (vers 1,9 kHz sur la corde grave en Drop G♯, vers 11,6 kHz sur la plus aiguë). Un simple bobinage ou un P-90 n'a pas ce creux : c'est une grande partie de leur brillance."))
+    f += bullets(["Le gain de correction est plafonné en douceur à +12 dB : là où la DI n'a presque plus d'énergie (extrême aigu), on ne remonte pas le bruit.",
+                  "Les micros actifs (EMG, Fishman) ont leur préampli : leur réponse ne dépend plus de la charge ; elle suit la fréquence de résonance publiée.",
+                  "<b>Position BOTH</b> : les deux micros d'origine en parallèle sont remplacés par les deux micros cibles en parallèle, comme le fait le sélecteur.",
+                  "Ce que le modèle ne change pas : la place du micro sur la corde, le bois, et la traction de l'aimant sur la corde (MAGNET n'en donne qu'une couleur)."], "tip")
+    f.append(P("5. Choisir les micros", "h1"))
+    f.append(img("both.png", W * 0.86))
+    f.append(P("Position BOTH avec deux Fishman Fluence : les touches VOICE s'allument, la courbe montre la correction.", "small"))
+    f += bullets(["<b>Deux jeux</b> : le jeu A et le jeu B ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B</b> bascule de l'un à l'autre (en MIDI aussi).",
+                  "<b>Clic sur le nom de la cible</b> : un tambour s'ouvre avec les 57 micros ; molette puis clic, Entrée pour valider, Échap pour annuler. Il choisit le micro de la position en cours (chevalet en BOTH) du jeu actif.",
+                  "<b>Clic droit sur la façade</b> : les quatre emplacements (Set A / Set B, bridge / neck), micros rangés par marque.",
+                  "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
+                  "<b>VOICE</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; les touches sont grisées pour les autres micros."])
+    f.append(PageBreak())
+    f.append(P("6. Réglages", "h1"))
+    for h, x in [("MORPH", "Fond enchaîné entre la DI d'origine (0 %) et le micro cible (100 %). À 50 %, la moitié du chemin en dB : utile pour un micro « entre les deux »."),
+                 ("MAGNET", "Vers la droite : aimant plus fort, un peu plus de niveau (jusqu'à +2,5 dB) et une légère saturation paire. Vers la gauche : plus doux, moins de niveau."),
+                 ("BODY / CHIME", "Corrections douces : BODY sur le grave (plateau sous 160 Hz), CHIME sur la brillance (plateau au-dessus de 4,2 kHz), ± 6 dB."),
+                 ("OUTPUT", "Niveau final, ± 12 dB."),
+                 ("MATCH LEVEL", "Levier en haut : Coilmines égalise le niveau perçu, pour comparer les micros sans être trompé par le volume. En bas : vous entendez l'écart réel de sortie entre les micros (un JB sort plus fort qu'une Strat), ce qui change aussi l'attaque de l'ampli."),
+                 ("PEAK PROTECT", "Levier en haut : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
+        f.append(P(h, "h2")); f.append(P(x))
+    f.append(P("7. Calibrage (touche CAL)", "h1"))
+    f.append(P("La touche <b>CAL</b> ouvre le calibrage dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Le calibrage décrit <b>votre</b> guitare ; il est enregistré une fois pour tous vos projets (<i>Nine Hands DSP/Coilmines/Guitar calibration.xml</i>)."))
+    f.append(P("Onglet 1 · GUITAR", "h2"))
+    f.append(Table([[[P("Valeurs à entrer avec les flèches ou la molette :")] + bullets([
+                       "<b>BRIDGE / NECK PICKUP DCR</b> : résistance de chaque micro au multimètre, mesurée au jack de la guitare, micro sélectionné, volume et tonalité à fond (pas de 0,05 kΩ).",
+                       "<b>VOLUME / TONE POTS</b> : 250, 300, 500 kΩ ou 1 MΩ.",
+                       "<b>INPUT IMPEDANCE</b> : entrée instrument de la carte son (SSL 18 : 1 MΩ).",
+                       "<b>CABLE LENGTH</b> : longueur du câble guitare (environ 100 pF par mètre)."], "tip") + [
+                       P("Sans balayage, l'inductance est estimée à partir de la DCR (loi tirée de 11 humbuckers mesurés) : la ligne affiche <i>L … H EST.</i>. Après un balayage, elle affiche la valeur mesurée en vert. Changer la DCR d'un micro annule sa mesure.")],
+                      img("cal_guitar.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
+    f.append(P("Onglet 2 · SWEEP", "h2"))
+    f.append(Table([[[P("Le balayage mesure la vraie courbe de votre micro :")] + bullets([
+                       "Bobine d'excitation : une trentaine de tours de fil fin, 3 cm de large, une résistance de 1 kΩ en série.",
+                       "Branchez-la sur une sortie libre de la carte son et envoyez la piste guitare vers cette sortie (Routing de la piste).",
+                       "Posez la bobine à plat sur le micro, cordes étouffées avec un chiffon. Sélectionnez ce micro sur la guitare, volume à fond.",
+                       "Choisissez <b>NECK</b> ou <b>BRIDGE</b> dans l'écran, puis <b>START</b> : 8 s de balayage à −18 dBFS sur la sortie de la piste (le son de la guitare est coupé pendant la mesure ; CANCEL l'arrête)."], "tip"),
+                      img("cal_sweep.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
+    f.append(Table([[[P("Coilmines déconvolue l'enregistrement, retire l'effet de la bobine (le micro capte la variation du champ) et ajuste l'inductance, la capacité totale et les pertes du micro. L'écran montre la mesure (points) et le modèle ajusté (trait), puis les valeurs et l'écart moyen (<b>FIT</b>, en dB)."),
+                       P("<b>KEEP</b> adopte la mesure : le badge de l'écran passe à <b>CALIBRATED</b> et la correction utilise votre vrai micro. <b>RETRY</b> recommence. Un signal trop faible ou un écart supérieur à 3 dB est signalé : rapprochez la bobine ou montez le niveau.")],
+                      img("cal_result.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
+    f.append(P("Vérifié par simulation : sur un micro de 6,1 H, 425 pF et 380 kΩ de pertes, le calibrage retrouve 6,11 H, 424 pF et 381 kΩ.", "small"))
+    f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
+    f += bullets(["<b>BYPASS</b> : clic sur le footswitch (fondu de 20 ms). <b>A / B</b> : clic sur l'autre footswitch. L'anneau cuivré dans la gorge s'allume (BYPASS : effet actif ; A / B : jeu B) ; son halo se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
+                  "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un inverseur, une touche ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
+                  "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI.",
+                  "<b>Program Change</b> 1 à 14 : charge les presets d'usine. Tous les paramètres sont automatisables.",
+                  "<b>Fenêtre</b> : s'ouvre à 60 % et ne peut pas être plus petite ; clic droit &gt; <b>Plugin size</b> : 60 / 75 / 100 % ; tirer le coin agrandit jusqu'à 150 %.",
+                  "<b>Ligne d'état</b> : dès qu'un réglage bouge, la pastille de presets affiche la valeur en direct, puis revient au preset 2,5 s plus tard."])
+    f.append(P("9. Presets", "h1"))
+    f.append(P("Flèches : preset précédent / suivant ; clic sur le nom : liste ; clic droit &gt; <b>Save user preset</b>. Les presets utilisateur (<i>.preset</i>) gardent les quatre micros cibles, la voix, les potards et les leviers ; ils se trouvent dans <i>Nine Hands DSP/Coilmines/User Presets</i>. Le calibrage, lui, appartient à la guitare et ne change pas avec les presets."))
+    rows = [["N°", "Preset", "Jeu A (chevalet / manche)", "Jeu B (chevalet / manche)", "Caractère"]]
+    for i, (n, ab, an, bb, bn, d) in enumerate(FACTORY):
+        rows.append([str(i + 1), "<b>" + n + "</b>", NAMES[ab] + " / " + NAMES[an], NAMES[bb] + " / " + NAMES[bn], d])
+    f.append(table(rows, [7 * mm, 26 * mm, 42 * mm, 42 * mm, W - 117 * mm], small=True))
+    f.append(PageBreak())
+    f.append(P("10. Catalogue des micros", "h1"))
+    f.append(P("<b>Provenance</b> de l'inductance : <i>mesurée</i> (mesure publiée), <i>fabricant</i> (valeur officielle), <i>déduite</i> (du pic de résonance publié par Seymour Duncan, presque sans charge, et d'une capacité propre de 115 pF tirée du JB et du '59), <i>estimée</i> (loi de calage sur des micros mesurés). <b>Pic</b> : résonance une fois le micro monté dans la Spira (potards 500 k, entrée 1 MΩ, 3 m de câble). Sources complètes : dépôt GitHub, dossier <i>tools/catalog</i>.", "small"))
+    PROV = {"measured": "mesurée", "official": "fabricant", "official_spec": "fabricant", "derived": "déduite", "estimated": "estimée"}
+    rows = [["Marque", "Modèle", "Pos.", "Cord.", "DCR", "L", "Source L", "Pic"]]
+    for p in catalogue:
+        if p["type"] == "COMBO": continue
+        pos = {"bridge": "chevalet", "neck": "manche", "middle": "milieu"}[p["pos"]]
+        if p["type"] in ("EMG", "FISH"):
+            dcr, L = "actif", "—"
+            pk = (str(int(p["f_active"] * 1000)) + " Hz") if p["type"] == "EMG" else " / ".join("+".join(str(x) for x in v) for v in p["voices"]) + " kHz"
+            prov = "fabricant"
+        else:
+            dcr, L = "%.2f k" % p["Rdc_k"], "%.2f H" % p["L_H"]
+            prov = PROV.get((p.get("prov") or {}).get("L", "estimated"), "estimée")
+            pk = "%d Hz" % p["peak_loaded_Hz"]
+        rows.append([p["brand"], p["model"] + (" (origine)" if p["id"].startswith("SRC") else ""), pos, str(p["strings"]), dcr, L, prov, pk])
+    f.append(table(rows, [27 * mm, 40 * mm, 16 * mm, 12 * mm, 15 * mm, 14 * mm, 17 * mm, W - 141 * mm], small=True))
+    f.append(P("11. Conseils d'utilisation", "h1"))
+    f += bullets(["Coilmines doit voir la DI brute : en premier sur la piste, avant tout effet.",
+                  "Calibrez au moins la DCR de vos micros : c'est elle qui décide de l'inductance estimée, donc de la justesse de la correction.",
+                  "Pour comparer deux micros honnêtement, laissez MATCH LEVEL en haut ; pour jouer, essayez-le en bas : l'écart de sortie fait partie du caractère du micro.",
+                  "Le passage d'un humbucker à un simple bobinage est plafonné : un vrai simple bobinage reste un peu plus brillant que sa simulation sur la DI d'un humbucker.",
+                  "Sur une 7 cordes accordée très bas, les humbuckers céramique (Nazgul, Aftermath, D Activator) gardent le grave serré ; essayez BODY en négatif pour encore plus de netteté."], "tip")
+    tech = [["Format", "VST3 (Windows 64 bits, macOS universel Apple Silicon + Intel)"], ["Canaux", "entrée mono ou stéréo, sortie stéréo (ou mono)"],
+            ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
+            ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
+            ["Micros", "57 micros cibles + le micro d'origine ; 14 presets d'usine"],
+            ["Calibrage", "DCR, potards, entrée, câble ; balayage sinus exponentiel 20 Hz – 20 kHz, 8 s, ajustement L, C, R_p"],
+            ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-14"],
+            ["Fenêtre", "60 % (taille minimale) / 75 % / 100 %, jusqu'à 150 % ; Glow 25 à 100 % ; anti-gel v2 sous Windows"]]
+    f.append(KeepTogether([P("12. Caractéristiques techniques", "h1"), table(tech, [26 * mm, W - 26 * mm], header=False, small=True)]))
+    return f
+
+def deco(c, doc):
+    c.saveState()
+    c.setFillColor(DARK); c.rect(0, A4[1] - 6 * mm, A4[0], 6 * mm, stroke=0, fill=1)
+    c.setFillColor(ACC); c.rect(0, A4[1] - 6.8 * mm, A4[0], 0.8 * mm, stroke=0, fill=1)
+    c.setFont("Pop", 7.5); c.setFillColor(GREY)
+    c.drawString(18 * mm, 10 * mm, "Coilmines (NINE HANDS | DSP) · v" + VERSION)
+    c.drawRightString(A4[0] - 18 * mm, 10 * mm, str(doc.page))
+    c.restoreState()
+
+# ---- Couverture « minimale » (gabarit fixe commun a toutes les notices)
+PEDAL_H, PEDAL_MAXW, PEDAL_TOP = 82 * mm, 115 * mm, 84 * mm
+LANG_TOP = 18 * mm; NAME_TOP, NAME_PT = 194 * mm, 30; SUB_TOP, SUB_PT = 208 * mm, 10
+LOGO_W, LOGO_BOTTOM = 38 * mm, 22 * mm; BAND_H = 3 * mm
+def cover_bg(c, doc):
+    c.saveState(); c.setFillColor(colors.black); c.rect(0, 0, A4[0], A4[1], stroke=0, fill=1)
+    c.setFillColor(ACC); c.rect(0, 0, A4[0], BAND_H, stroke=0, fill=1)
+    def line(text, top, font, size, cs, col):
+        w = pdfmetrics.stringWidth(text, font, size) + cs * (len(text) - 1)
+        t = c.beginText((A4[0] - w) / 2, A4[1] - top - size * 0.8); t.setFont(font, size); t.setCharSpace(cs)
+        t.setFillColor(col); t.textOut(text); c.drawText(t)
+    line("FRANÇAIS", LANG_TOP, "PopM", 8.5, 0, ACC_L)
+    ci = Image.open(cover); iw, ih = ci.size
+    cw = iw / 1.32; ch = (ih - int(cw * 0.16)) / 1.2; pad = int(cw * 0.16)
+    kk = min(PEDAL_H / ch, PEDAL_MAXW / cw)
+    dw, dh = iw * kk, ih * kk
+    y0 = A4[1] - (PEDAL_TOP + (PEDAL_H - ch * kk) / 2) + pad * kk
+    c.drawImage(cover, (A4[0] - dw) / 2, y0 - dh, dw, dh)
+    line("COILMINES", NAME_TOP - NAME_PT * 0.02, "Title", NAME_PT, NAME_PT * 0.5, colors.white)
+    line("Modélisation de micros", SUB_TOP, "Pop", SUB_PT, 1.5, colors.HexColor("#BDC4B8"))
+    lw, lh = Image.open(LOGO_PNG).size
+    c.drawImage(LOGO_PNG, (A4[0] - LOGO_W) / 2, LOGO_BOTTOM, LOGO_W, LOGO_W * lh / lw, mask="auto")
+    c.restoreState()
+
+doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
+                      title="COILMINES - Notice v" + VERSION, author="NINE HANDS | DSP")
+doc.addPageTemplates([PageTemplate(id="cover", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="fc")], onPage=cover_bg),
+                      PageTemplate(id="p", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")], onPage=deco)])
+doc.build(story())
+shutil.rmtree(TMP, ignore_errors=True)
+print(OUT)
