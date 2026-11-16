@@ -26,7 +26,7 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 |---|---|
 | **POSITION** (NECK / BOTH / BRIDGE) | À régler comme le sélecteur de la guitare : le micro cible prend la place de celui qui joue. BOTH = les deux micros cibles en parallèle. |
 | Écran : **TARGET** | Clic sur le nom : tambour de choix du micro cible pour la position en cours. Clic droit : les quatre emplacements (jeu A / B, chevalet / manche), rangés par marque. |
-| **MORPH** | 0 % = DI d'origine, 100 % = micro cible. |
+| **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
 | **OUTPUT** | Niveau de sortie, ± 12 dB. |
@@ -41,7 +41,7 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 ## Calibrage (touche CAL)
 
-**Guitares enregistrées** : en haut du calibrage, clic sur le nom de la guitare (ou clic droit > Guitar) : choisir une guitare, l'enregistrer sous un nouveau nom, la renommer, en créer une nouvelle ou la supprimer. Le calibrage et le profil sont enregistrés dans la guitare active (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`), et le projet recharge sa guitare à l'ouverture.
+**Guitares enregistrées** : en haut du calibrage, clic sur le nom de la guitare (ou clic droit > Guitar) : choisir une guitare, **Save**, **Save as** (aussi le bouton SAVE AS à côté du nom, et KEEP AS sur le résultat d'un profil), la renommer, en créer une nouvelle ou la supprimer. Le calibrage et le profil sont enregistrés dans la guitare active (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`), et le projet recharge sa guitare à l'ouverture.
 
 **Profil** (aucune mesure au multimètre, tout passe par l'audio). Deux façons :
 
@@ -76,6 +76,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.4.0** : MORPH jusqu'à 200 % pour intensifier le caractère du micro cible ; Save / Save as dans le menu des guitares, bouton SAVE AS et KEEP AS.
 - **1.3.0** : plus aucune mesure au multimètre (onglet GUITAR retiré) ; nouveau profil EARBUD par balayage dans une oreillette posée sur le micro ; profil par le jeu plus long et recalé sur une vraie DI (pente d'attaque réelle, bornes physiques, alerte « VERY DARK DI »).
 - **1.2.0** : guitares enregistrées et nommées (calibrage et profil) ; profil revu (silence mesuré, médiane des attaques, confiance par demi-jeux) ; moteur revu : pertes des micros selon leur construction, ouverture réelle du humbucker, correction plafonnée à +18 dB au lieu de +12 dB (l'écart humbucker / simple bobinage n'est plus écrasé).
 - **1.1.0** : la touche CAL fait le profil du micro en écoutant la guitare (QUICK, STANDARD, EXPERT) à la place du balayage ; plus de remontée du souffle au-dessus de la zone de bruit ; MATCH LEVEL coupé dans les presets d'usine (l'écart de sortie entre micros s'entend).

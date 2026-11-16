@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -148,7 +148,7 @@ def story():
             ["7", "TARGET", "micro cible ; clic : tambour de choix"], ["8", "Courbe", "correction appliquée (trait plein) et celle de l'autre jeu (pointillés)"],
             ["9", "VU-mètre OUT", "niveau de sortie"], ["10", "VOICE 1-2-3", "voix des Fishman Fluence (grisées pour les autres micros)"],
             ["11", "CAL", "ouvre / ferme le calibrage dans l'écran (touche allumée quand il est ouvert)"],
-            ["12", "MORPH", "0 à 100 % : du micro d'origine au micro cible"], ["13", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort"],
+            ["12", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"], ["13", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort"],
             ["14", "BODY", "−6 à +6 dB autour de 160 Hz"], ["15", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["16", "OUTPUT", "−12 à +12 dB"],
             ["17", "Footswitch A / B", "jeu A ou jeu B de micros cibles (anneau allumé = jeu B)"],
             ["18", "Footswitch BYPASS", "effet / bypass (anneau allumé = Coilmines actif)"]]
@@ -171,7 +171,7 @@ def story():
                   "<b>VOICE</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; les touches sont grisées pour les autres micros."])
     f.append(PageBreak())
     f.append(P("6. Réglages", "h1"))
-    for h, x in [("MORPH", "Fond enchaîné entre la DI d'origine (0 %) et le micro cible (100 %). À 50 %, la moitié du chemin en dB : utile pour un micro « entre les deux »."),
+    for h, x in [("MORPH", "Fondu enchaîné entre la DI d'origine (0 %) et le micro cible (100 %, potard au centre, réglage d'usine). À 50 %, la moitié du chemin en dB : un micro « entre les deux ». Au-delà de 100 %, le <b>caractère du micro cible est intensifié</b> : l'écart avec votre micro est multiplié (jusqu'à deux fois à 200 %), courbe et niveau, pour entendre nettement ce qui distingue un micro d'un autre. La remontée reste plafonnée en douceur à +30 dB et jamais au-dessus de la zone de bruit mesurée par le profil."),
                  ("MAGNET", "Vers la droite : aimant plus fort, un peu plus de niveau (jusqu'à +2,5 dB) et une légère saturation paire. Vers la gauche : plus doux, moins de niveau."),
                  ("BODY / CHIME", "Corrections douces : BODY sur le grave (plateau sous 160 Hz), CHIME sur la brillance (plateau au-dessus de 4,2 kHz), ± 6 dB."),
                  ("OUTPUT", "Niveau final, ± 12 dB."),
@@ -181,7 +181,7 @@ def story():
     f.append(P("7. Calibrage (touche CAL)", "h1"))
     f.append(P("La touche <b>CAL</b> ouvre le profil du micro dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
     f.append(P("Guitares enregistrées", "h2"))
-    f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save as new guitar</b> (enregistrer le calibrage actuel sous un nouveau nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque profil gardé (KEEP) est enregistré aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
+    f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save</b> (enregistrer la guitare active), <b>Save as</b> (l'enregistrer sous un nouveau nom ; aussi le bouton <b>SAVE AS</b> à côté du nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque profil gardé (KEEP) est enregistré aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
     f.append(P("Profil par le jeu : QUICK, STANDARD, EXPERT", "h2"))
     f.append(Table([[[P("Coilmines <b>écoute la guitare qui entre</b> et en déduit votre micro, sans matériel en plus. Choisissez le micro (<b>NECK</b> ou <b>BRIDGE</b>), sélectionnez le même sur la guitare, volume à fond, puis un mode :")] + bullets([
                        "<b>QUICK</b> (environ 30 s) : jouez comme d'habitude, riffs, notes et accords. Estimation rapide, confiance au mieux moyenne.",
@@ -194,7 +194,7 @@ def story():
                       img("cal_listening.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(Table([[[P("Pour chaque attaque, Coilmines retire le souffle mesuré, écarte les bandes trop proches du souffle et ramène le niveau à 0 dB entre 500 Hz et 1,5 kHz ; il garde ensuite la médiane de toutes les attaques, bande par bande (une note ratée ou un bruit de médiator ne compte pas). Il sépare enfin ce qui vient de la corde (une pente régulière) de ce qui vient du micro (sa résonance et sa chute dans les aigus). L'écran montre la réponse de votre micro déduite du jeu (points) et le modèle ajusté (trait), le pic du micro chargé, son inductance, ses pertes et l'écart moyen (<b>FIT</b>)."),
                        P("La zone <b>NOISE</b> marque où la DI n'a plus que du souffle : Coilmines n'y remonte plus jamais le son, même vers un micro plus brillant. <b>CONFIDENCE</b> (LOW, MEDIUM, HIGH) compare deux profils faits chacun sur la moitié des attaques : plus ils concordent, plus le résultat est sûr."),
-                       P("<b>KEEP</b> adopte le profil : le badge de l'écran passe à <b>PROFILED</b> et la correction part de votre vrai micro. <b>RETRY</b> recommence.")],
+                       P("<b>KEEP</b> adopte le profil dans la guitare active : le badge de l'écran passe à <b>PROFILED</b> et la correction part de votre vrai micro. <b>KEEP AS</b> le garde dans une nouvelle guitare, que vous nommez (la guitare active n'est pas modifiée). <b>RETRY</b> recommence.")],
                       img("cal_result.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(P("Limite du profil par le jeu : il doit séparer ce qui vient du micro de ce qui vient de l'attaque (médiator, doigts), qu'il ne connaît pas. Sur un jeu simulé avec un médiator réaliste, passé dans quatre micros connus, la réponse est retrouvée à 2 à 4 dB près selon le mode. Pour un profil exact, utilisez <b>EARBUD</b>. Si le résultat affiche <b>VERY DARK DI</b>, la DI est plus sombre que tout micro de ce type : vérifiez que la guitare est branchée sur une entrée instrument (Hi-Z), tonalité à fond.", "small"))
     f.append(P("Profil EARBUD : le plus précis", "h2"))

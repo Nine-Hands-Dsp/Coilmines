@@ -61,7 +61,7 @@ public:
 
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
-                   hCalGuitar, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
+                   hCalGuitar, hCalSaveAs, hCalKeepAs, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;
@@ -91,6 +91,8 @@ private:
     // panneau de calibrage
     juce::Rectangle<float> profCardRect (int m) const;
     juce::Rectangle<float> guitarPillRect() const;
+    juce::Rectangle<float> saveAsRect() const;
+    void askSaveGuitarAs (bool keepProfileFirst);
     juce::PopupMenu buildGuitarMenu (int base) const;
     void handleGuitarMenu (int item);
     void askGuitarName (const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);

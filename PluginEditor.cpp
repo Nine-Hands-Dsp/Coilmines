@@ -287,7 +287,7 @@ void CoilminesEditor::buildPrint()
             line (k.x + r0 * std::sin (th), k.y - r0 * std::cos (th), k.x + r1 * std::sin (th), k.y - r1 * std::cos (th), 1.7f, copper);
         }
         const char* lo = i == 0 ? "0" : (i == 4 ? "-12" : "-");
-        const char* hi = i == 0 ? "100%" : (i == 4 ? "+12" : "+");
+        const char* hi = i == 0 ? "200%" : (i == 4 ? "+12" : "+");
         addText (lo, 11.5f, k.x - k.r * 0.85f, k.y + k.r + 17, copper, 0.03f);
         addText (hi, 11.5f, k.x + k.r * 0.85f, k.y + k.r + 17, copper, 0.03f);
     }
@@ -408,6 +408,10 @@ void CoilminesEditor::drawCalibration (Graphics& g)
         Path tri; const float cx = r.getRight() - 14, cy = r.getCentreY();
         tri.addTriangle (cx - 4.5f, cy - 2.5f, cx + 4.5f, cy - 2.5f, cx, cy + 3.0f);
         g.setColour (amber); g.fillPath (tri);
+        const auto sa = saveAsRect();
+        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (sa, sa.getHeight() * 0.5f);
+        g.setColour (amber.withAlpha (0.8f)); g.drawRoundedRectangle (sa.reduced (0.5f), sa.getHeight() * 0.5f, 1.0f);
+        drawText (g, "SAVE AS", 9.5f, sa.getCentreX(), sa.getCentreY() + 0.5f, amber, 0.16f, 0);
     }
     drawText (g, "PICKUP PROFILE", 11.0f, s.getRight() - 26, top + 28, amber, 0.16f, 2);
     g.setColour (dim2); g.drawLine (x0, top + 52, s.getRight() - 26, top + 52, 1.0f);
@@ -570,6 +574,7 @@ void CoilminesEditor::drawCalibration (Graphics& g)
         drawText (g, "CONFIDENCE " + String (conf[jlimit (0, 2, res.confidence)]) + (res.ceilHz < 15000 ? String::fromUTF8 ("   \xc2\xb7   NO BOOST ABOVE ") + String (res.ceilHz / 1000.0, 1) + " kHz" : String()),
                   9.5f, s.getCentreX(), area.getBottom() - 42, res.confidence >= 2 ? green : amber, 0.10f, 0);
         button (3, "KEEP", true);
+        button (6, "KEEP AS...", false);
         button (4, "RETRY", false);
     }
     else
@@ -592,6 +597,38 @@ Rectangle<float> CoilminesEditor::guitarPillRect() const
     return { s.getX() + 26 + 66, s.getY() + 14, 196, 28 };
 }
 
+Rectangle<float> CoilminesEditor::saveAsRect() const
+{
+    const auto p = guitarPillRect();
+    return { p.getRight() + 10, p.getY(), 92, p.getHeight() };
+}
+
+// SAVE AS : enregistre la guitare (calibrage + profils) sous un nouveau nom ; keepProfileFirst : garde d'abord le profil affiche
+void CoilminesEditor::askSaveGuitarAs (bool keepProfileFirst)
+{
+    auto safe = Component::SafePointer<CoilminesEditor> (this);
+    // la guitare actuelle n'est pas modifiee : la nouvelle est creee d'abord, puis (KEEP AS) le profil y est garde
+    auto doSave = [safe, keepProfileFirst] (const String& n)
+    {
+        if (safe == nullptr) return;
+        if (! safe->proc.saveGuitarAs (n)) return;
+        if (keepProfileFirst) safe->proc.acceptProfile();
+        safe->showMessage ("GUITAR SAVED : " + n.toUpperCase());
+        safe->askRepaintUnits (layout::screen);
+    };
+    askGuitarName ("Save guitar as", proc.guitarName(), [safe, doSave] (const String& n)
+    {
+        if (safe == nullptr) return;
+        if (n != safe->proc.guitarName() && CoilminesProcessor::guitarNames().contains (n))
+        {
+            AlertWindow::showOkCancelBox (MessageBoxIconType::QuestionIcon, "Save guitar as", "\"" + n + "\" already exists. Replace it?", "Replace", "Cancel", safe.getComponent(),
+                ModalCallbackFunction::create ([doSave, n] (int r) { if (r == 1) doSave (n); }));
+            return;
+        }
+        doSave (n);
+    });
+}
+
 PopupMenu CoilminesEditor::buildGuitarMenu (int base) const
 {
     PopupMenu m;
@@ -601,7 +638,8 @@ PopupMenu CoilminesEditor::buildGuitarMenu (int base) const
     for (int i = 0; i < names.size() && i < 90; ++i) m.addItem (base + 10 + i, names[i], true, names[i] == cur);
     if (names.isEmpty()) m.addItem (base + 9, "(no saved guitar yet)", false);
     m.addSeparator();
-    m.addItem (base + 1, "Save as new guitar...");
+    m.addItem (base + 5, "Save \"" + cur + "\"");
+    m.addItem (base + 1, "Save as...");
     m.addItem (base + 2, "Rename \"" + cur + "\"...");
     m.addItem (base + 3, "New guitar (default values)...");
     m.addItem (base + 4, "Delete \"" + cur + "\"", names.contains (cur));
@@ -634,8 +672,8 @@ void CoilminesEditor::handleGuitarMenu (int item)
     }
     switch (item)
     {
-        case 1: askGuitarName ("Save guitar", proc.guitarName() + " 2", [safe, after] (const String& n)
-                { if (safe != nullptr && safe->proc.saveGuitarAs (n)) after ("GUITAR SAVED : " + n.toUpperCase()); }); break;
+        case 1: askSaveGuitarAs (false); break;
+        case 5: if (proc.saveGuitarAs (proc.guitarName())) after ("GUITAR SAVED : " + proc.guitarName().toUpperCase()); break;
         case 2: askGuitarName ("Rename guitar", proc.guitarName(), [safe, after] (const String& n)
                 { if (safe != nullptr && safe->proc.renameGuitar (n)) after ("GUITAR RENAMED : " + n.toUpperCase()); }); break;
         case 3: askGuitarName ("New guitar", "New guitar", [safe, after] (const String& n)
@@ -661,8 +699,9 @@ Rectangle<float> CoilminesEditor::profButtonRect (int b) const
         case 1:  return Rectangle<float> (150, 34).withCentre ({ s.getCentreX() - 85, y });
         case 2:  return Rectangle<float> (150, 34).withCentre ({ s.getCentreX() + 85, y });
         case 5:  return Rectangle<float> (150, 34).withCentre ({ s.getCentreX(), y });
-        case 3:  return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() - 75, y });
-        default: return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() + (proc.calState.load() == CoilminesProcessor::calDone ? 75.0f : 0.0f), y });
+        case 3:  return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() - 145, y });
+        case 6:  return Rectangle<float> (130, 34).withCentre ({ s.getCentreX(), y });
+        default: return Rectangle<float> (130, 34).withCentre ({ s.getCentreX() + (proc.calState.load() == CoilminesProcessor::calDone ? 145.0f : 0.0f), y });
     }
 }
 
@@ -936,6 +975,7 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
     {
         const auto top = screen.getY();
         if (guitarPillRect().contains (u)) { h.kind = hCalGuitar; return h; }
+        if (saveAsRect().contains (u)) { h.kind = hCalSaveAs; return h; }
         const float x0 = screen.getX() + 26;
         const int st = proc.calState.load();
         if (st == CoilminesProcessor::calIdle)
@@ -956,6 +996,7 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
         else if (st == CoilminesProcessor::calDone || st == CoilminesProcessor::calFailed)
         {
             if (st == CoilminesProcessor::calDone && profButtonRect (3).contains (u)) { h.kind = hCalKeep; return h; }
+            if (st == CoilminesProcessor::calDone && profButtonRect (6).contains (u)) { h.kind = hCalKeepAs; return h; }
             if (profButtonRect (4).contains (u)) { h.kind = hCalRetry; return h; }
         }
         return h;
@@ -1025,6 +1066,8 @@ void CoilminesEditor::mouseDown (const MouseEvent& e)
         case hCalStart:   proc.startProfile (calProfPos, calMode); askRepaintUnits (layout::screen); break;
         case hCalNext:    proc.nextProfileStep(); askRepaintUnits (layout::screen); break;
         case hCalCancel:  proc.cancelProfile(); askRepaintUnits (layout::screen); break;
+        case hCalSaveAs:  askSaveGuitarAs (false); break;
+        case hCalKeepAs:  askSaveGuitarAs (true); break;
         case hCalKeep:    proc.acceptProfile(); showMessage (String (calProfPos == 1 ? "BRIDGE" : "NECK") + " PICKUP PROFILED"); askRepaintUnits (layout::screen); break;
         case hCalRetry:   proc.cancelProfile(); proc.calState = CoilminesProcessor::calIdle; askRepaintUnits (layout::screen); break;
         default: break;
