@@ -61,7 +61,7 @@ public:
 
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
-                   hCalTab, hCalRow, hCalArrow, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
+                   hCalTab, hCalGuitar, hCalRow, hCalArrow, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;
@@ -93,6 +93,10 @@ private:
     void stepCalValue (int row, int dir);
     juce::String calValueText (int row) const;
     juce::Rectangle<float> profCardRect (int m) const;
+    juce::Rectangle<float> guitarPillRect() const;
+    juce::PopupMenu buildGuitarMenu (int base) const;
+    void handleGuitarMenu (int item);
+    void askGuitarName (const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);
     juce::Rectangle<float> profButtonRect (int b) const;     // 0 START, 1 NEXT STEP, 2 CANCEL, 3 KEEP, 4 RETRY
 
     void showContextMenu (int learnIdx);

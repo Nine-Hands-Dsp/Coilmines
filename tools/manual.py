@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -156,7 +156,7 @@ def story():
     f.append(P("4. Le principe", "h1"))
     f.append(P("Un micro passif est une bobine : une résistance (DCR), une inductance (L) qui fixe surtout la hauteur de sa résonance, une petite capacité propre, et des <b>pertes dans le métal</b> (capot, plaque, pôles) qui arrondissent cette résonance. Il est chargé par les potards, l'entrée de la carte son et le câble. Le tout forme un filtre qui donne au micro son caractère : bosse de présence, chute des aigus."))
     f.append(P("Coilmines calcule ce filtre pour le micro d'origine et pour le micro cible, dans <b>votre</b> guitare (mêmes potards, même câble, même entrée), retire le premier et applique le second. Il ajoute l'<b>ouverture</b> du micro : un humbucker additionne deux rangées de pôles espacées d'environ 18 mm, ce qui creuse les aigus d'une façon qui dépend de la corde (vers 1,9 kHz sur la corde grave en Drop G♯, vers 11,6 kHz sur la plus aiguë). Un simple bobinage ou un P-90 n'a pas ce creux : c'est une grande partie de leur brillance."))
-    f += bullets(["Le gain de correction est plafonné en douceur à +12 dB : là où la DI n'a presque plus d'énergie (extrême aigu), on ne remonte pas le bruit.",
+    f += bullets(["Le gain de correction est plafonné en douceur à +18 dB ; avec un profil, rien n'est remonté au-dessus de la fréquence où la DI n'a plus que du souffle.",
                   "Les micros actifs (EMG, Fishman) ont leur préampli : leur réponse ne dépend plus de la charge ; elle suit la fréquence de résonance publiée.",
                   "<b>Position BOTH</b> : les deux micros d'origine en parallèle sont remplacés par les deux micros cibles en parallèle, comme le fait le sélecteur.",
                   "Ce que le modèle ne change pas : la place du micro sur la corde, le bois, et la traction de l'aimant sur la corde (MAGNET n'en donne qu'une couleur)."], "tip")
@@ -178,7 +178,9 @@ def story():
                  ("PEAK PROTECT", "Levier en haut : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
         f.append(P(h, "h2")); f.append(P(x))
     f.append(P("7. Calibrage (touche CAL)", "h1"))
-    f.append(P("La touche <b>CAL</b> ouvre le calibrage dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Le calibrage décrit <b>votre</b> guitare ; il est enregistré une fois pour tous vos projets (<i>Nine Hands DSP/Coilmines/Guitar calibration.xml</i>)."))
+    f.append(P("La touche <b>CAL</b> ouvre le calibrage dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Le calibrage décrit <b>votre</b> guitare et s'enregistre sous son nom."))
+    f.append(P("Guitares enregistrées", "h2"))
+    f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save as new guitar</b> (enregistrer le calibrage actuel sous un nouveau nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque réglage de l'onglet GUITAR et chaque profil gardé (KEEP) sont enregistrés aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
     f.append(P("Onglet 1 · GUITAR", "h2"))
     f.append(Table([[[P("Valeurs à entrer avec les flèches ou la molette :")] + bullets([
                        "<b>BRIDGE / NECK PICKUP DCR</b> : résistance de chaque micro au multimètre, mesurée au jack de la guitare, micro sélectionné, volume et tonalité à fond (pas de 0,05 kΩ).",
@@ -189,19 +191,19 @@ def story():
                       img("cal_guitar.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(P("Onglet 2 · PROFILE", "h2"))
     f.append(Table([[[P("Coilmines <b>écoute la guitare qui entre</b> et en déduit votre micro, sans matériel en plus. Choisissez le micro (<b>NECK</b> ou <b>BRIDGE</b>), sélectionnez le même sur la guitare, volume à fond, puis un mode :")] + bullets([
-                       "<b>QUICK</b> (une étape, environ 20 s) : jouez comme d'habitude, riffs, notes et accords. Estimation rapide, confiance au mieux moyenne.",
-                       "<b>STANDARD</b> (deux étapes, environ 1 min) : notes seules sur toutes les cordes (14), puis accords (6).",
-                       "<b>EXPERT</b> (quatre étapes, environ 2 min) : cordes à vide (7), une note par corde vers les cases 5 à 7 (7), une note par corde à la case 12 et au-dessus (7), puis accords en bas, au milieu et en haut du manche (8)."], "tip") + [
-                       P("<b>START</b> lance l'écoute ; le son passe normalement pendant ce temps.")],
+                       "<b>QUICK</b> (environ 25 s) : jouez comme d'habitude, riffs, notes et accords. Estimation rapide, confiance au mieux moyenne.",
+                       "<b>STANDARD</b> (environ 1 min) : notes seules sur toutes les cordes (14), puis accords (6).",
+                       "<b>EXPERT</b> (environ 2 min) : cordes à vide (7), une note par corde vers les cases 5 à 7 (7), une note par corde à la case 12 et au-dessus (7), puis accords en bas, au milieu et en haut du manche (8)."], "tip") + [
+                       P("Chaque mode commence par 2,5 s de <b>SILENCE</b> : étouffez les cordes avec la main, Coilmines mesure le souffle de votre chaîne. <b>START</b> lance l'écoute ; le son passe normalement pendant ce temps.")],
                       img("cal_profile.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(Table([[[P("Pendant l'écoute, l'écran affiche l'étape, la consigne, le nombre de notes ou d'accords reconnus et la suite des étapes. Coilmines passe seul à l'étape suivante quand il a assez de notes ; <b>NEXT STEP</b> (ou <b>FINISH</b>) passe tout de suite, <b>CANCEL</b> arrête. Un voyant vert indique que la guitare est entendue ; s'il passe au rouge, montez le gain de la carte son."),
                        P("Jouez au médiator, avec une attaque normale, et laissez sonner chaque note : Coilmines analyse surtout le début des notes, là où la corde a encore tous ses aigus.")],
                       img("cal_listening.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
-    f.append(Table([[[P("Coilmines retire le souffle mesuré dans les silences, puis sépare ce qui vient de la corde (une pente régulière) de ce qui vient du micro (sa résonance et sa chute dans les aigus). L'écran montre la réponse de votre micro déduite du jeu (points) et le modèle ajusté (trait), le pic du micro chargé, son inductance, ses pertes et l'écart moyen (<b>FIT</b>)."),
-                       P("La zone <b>NOISE</b> marque où la DI n'a plus que du souffle : Coilmines n'y remonte plus jamais le son, même vers un micro plus brillant. <b>CONFIDENCE</b> (LOW, MEDIUM, HIGH) dépend de la quantité de notes et de la netteté du pic."),
+    f.append(Table([[[P("Pour chaque attaque, Coilmines retire le souffle mesuré, écarte les bandes trop proches du souffle et ramène le niveau à 0 dB entre 500 Hz et 1,5 kHz ; il garde ensuite la médiane de toutes les attaques, bande par bande (une note ratée ou un bruit de médiator ne compte pas). Il sépare enfin ce qui vient de la corde (une pente régulière) de ce qui vient du micro (sa résonance et sa chute dans les aigus). L'écran montre la réponse de votre micro déduite du jeu (points) et le modèle ajusté (trait), le pic du micro chargé, son inductance, ses pertes et l'écart moyen (<b>FIT</b>)."),
+                       P("La zone <b>NOISE</b> marque où la DI n'a plus que du souffle : Coilmines n'y remonte plus jamais le son, même vers un micro plus brillant. <b>CONFIDENCE</b> (LOW, MEDIUM, HIGH) compare deux profils faits chacun sur la moitié des attaques : plus ils concordent, plus le résultat est sûr."),
                        P("<b>KEEP</b> adopte le profil : le badge de l'écran passe à <b>PROFILED</b> et la correction part de votre vrai micro. <b>RETRY</b> recommence.")],
                       img("cal_result.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
-    f.append(P("Vérifié sur un jeu simulé passé dans trois micros connus (pics de 1,7 à 3,1 kHz) : en STANDARD et EXPERT, le pic est retrouvé à ±11 % et la réponse du micro à moins de 1,6 dB près ; QUICK reste approximatif (jusqu'à 30 %).", "small"))
+    f.append(P("Vérifié sur un jeu simulé passé dans quatre micros connus (pics de 1,7 à 4,5 kHz, du gros humbucker au simple bobinage) : la réponse du micro est retrouvée à 1,6 dB près au pire, le pic à ±14 %, dans les trois modes.", "small"))
     f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
     f += bullets(["<b>BYPASS</b> : clic sur le footswitch (fondu de 20 ms). <b>A / B</b> : clic sur l'autre footswitch. L'anneau cuivré dans la gorge s'allume (BYPASS : effet actif ; A / B : jeu B) ; son halo se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un inverseur, une touche ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
@@ -243,7 +245,7 @@ def story():
             ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
             ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
             ["Micros", "57 micros cibles + le micro d'origine ; 14 presets d'usine"],
-            ["Calibrage", "DCR, potards, entrée, câble ; profil par écoute du jeu (QUICK, STANDARD, EXPERT) : spectre des attaques, bruit retiré, ajustement de la résonance et des pertes du micro, plafond de bruit"],
+            ["Calibrage", "DCR, potards, entrée, câble ; profil par écoute du jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes du micro, plafond de bruit ; guitares enregistrées par nom"],
             ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-14"],
             ["Fenêtre", "60 % (taille minimale) / 75 % / 100 %, jusqu'à 150 % ; Glow 25 à 100 % ; anti-gel v2 sous Windows"]]
     f.append(KeepTogether([P("12. Caractéristiques techniques", "h1"), table(tech, [26 * mm, W - 26 * mm], header=False, small=True)]))

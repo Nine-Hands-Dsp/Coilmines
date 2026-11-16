@@ -270,7 +270,7 @@ void CoilminesProcessor::updateModel (bool force)
     disp.freqs = freqs; disp.db = cur.db; disp.dbOther = other.db;
     const auto c = calibration();
     const int p = position == 2 ? 1 : 0;
-    disp.source = String::fromUTF8 (position == 1 ? "Spira T-407  \xc2\xb7  Villain x2" : "Spira T-407  \xc2\xb7  Villain");
+    disp.source = c.name + String::fromUTF8 (position == 1 ? "  \xc2\xb7  BOTH" : (position == 2 ? "  \xc2\xb7  BRIDGE" : "  \xc2\xb7  NECK"));
     disp.calibrated = position == 1 ? (c.measured[0] && c.measured[1]) : c.measured[p];
     disp.sourceState = disp.calibrated ? "PROFILED" : "ESTIMATED";
     auto name = [&] (const coil::Slot& s)
@@ -339,29 +339,28 @@ File CoilminesProcessor::calibrationFile()
              .getChildFile (nhd::folderName()).getChildFile ("Coilmines").getChildFile ("Guitar calibration.xml");
 }
 
-bool CoilminesProcessor::saveCalibrationFile() const
+static std::unique_ptr<XmlElement> calibrationToXml (const CoilminesProcessor::Calibration& c)
 {
-    const auto c = calibration();
-    XmlElement x ("CoilminesCalibration");
-    x.setAttribute ("guitar", "Spira T-407");
-    x.setAttribute ("dcrBridge", c.dcrBridge); x.setAttribute ("dcrNeck", c.dcrNeck);
-    x.setAttribute ("potK", c.potK); x.setAttribute ("inputK", c.inputK); x.setAttribute ("cableM", c.cableM);
+    auto x = std::make_unique<XmlElement> ("CoilminesCalibration");
+    x->setAttribute ("guitar", c.name);
+    x->setAttribute ("dcrBridge", c.dcrBridge); x->setAttribute ("dcrNeck", c.dcrNeck);
+    x->setAttribute ("potK", c.potK); x->setAttribute ("inputK", c.inputK); x->setAttribute ("cableM", c.cableM);
     for (int p = 0; p < 2; ++p)
     {
         const String k = p == 1 ? "bridge" : "neck";
-        x.setAttribute (k + "Measured", c.measured[p]);
-        x.setAttribute (k + "L", c.L[p]); x.setAttribute (k + "C", c.C[p]); x.setAttribute (k + "Rp", c.Rp[p]); x.setAttribute (k + "Fit", c.fit[p]);
-        x.setAttribute (k + "Ceil", c.ceilHz[p]); x.setAttribute (k + "Method", c.method[p]); x.setAttribute (k + "Confidence", c.confidence[p]);
+        x->setAttribute (k + "Measured", c.measured[p]);
+        x->setAttribute (k + "L", c.L[p]); x->setAttribute (k + "C", c.C[p]); x->setAttribute (k + "Rp", c.Rp[p]); x->setAttribute (k + "Fit", c.fit[p]);
+        x->setAttribute (k + "Ceil", c.ceilHz[p]); x->setAttribute (k + "Method", c.method[p]); x->setAttribute (k + "Confidence", c.confidence[p]);
     }
-    auto f = calibrationFile(); f.getParentDirectory().createDirectory();
-    return x.writeTo (f);
+    return x;
 }
 
-bool CoilminesProcessor::loadCalibrationFile()
+static bool calibrationFromXml (const XmlElement* x, CoilminesProcessor::Calibration& c)
 {
-    auto x = XmlDocument::parse (calibrationFile());
-    if (x == nullptr) return false;
-    Calibration c;
+    if (x == nullptr || ! x->hasTagName ("CoilminesCalibration")) return false;
+    c = {};
+    c.name = x->getStringAttribute ("guitar", "Spira T-407").trim();
+    if (c.name.isEmpty()) c.name = "Spira T-407";
     c.dcrBridge = x->getDoubleAttribute ("dcrBridge", 12.0); c.dcrNeck = x->getDoubleAttribute ("dcrNeck", 12.0);
     c.potK = x->getDoubleAttribute ("potK", 500.0); c.inputK = x->getDoubleAttribute ("inputK", 1000.0); c.cableM = x->getDoubleAttribute ("cableM", 3.0);
     for (int p = 0; p < 2; ++p)
@@ -372,9 +371,97 @@ bool CoilminesProcessor::loadCalibrationFile()
         c.ceilHz[p] = x->getDoubleAttribute (k + "Ceil", 20000.0); c.method[p] = x->getIntAttribute (k + "Method", -1); c.confidence[p] = x->getIntAttribute (k + "Confidence", 0);
         if (c.method[p] < 0) c.measured[p] = false;          // anciens fichiers (balayage) : on repart de l'estimation
     }
+    return true;
+}
+
+static File guitarFileFor (const String& name)
+{
+    return CoilminesProcessor::guitarFolder().getChildFile (File::createLegalFileName (name.trim()) + ".coilguitar");
+}
+
+bool CoilminesProcessor::saveCalibrationFile() const
+{
+    const auto c = calibration();
+    auto f = calibrationFile(); f.getParentDirectory().createDirectory();
+    bool ok = calibrationToXml (c)->writeTo (f);
+    if (c.name.isNotEmpty())                                 // la guitare active est aussi enregistree sous son nom
+    {
+        auto g = guitarFileFor (c.name); g.getParentDirectory().createDirectory();
+        ok = calibrationToXml (c)->writeTo (g) && ok;
+    }
+    return ok;
+}
+
+bool CoilminesProcessor::loadCalibrationFile()
+{
+    auto x = XmlDocument::parse (calibrationFile());
+    Calibration c;
+    if (! calibrationFromXml (x.get(), c)) return false;
     { const ScopedLock sl (calLock); cal = c; }
     ++calRevision;
     return true;
+}
+
+File CoilminesProcessor::guitarFolder()
+{
+    return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (nhd::folderName()).getChildFile ("Coilmines").getChildFile ("Guitars");
+}
+
+StringArray CoilminesProcessor::guitarNames()
+{
+    StringArray names;
+    for (const auto& f : guitarFolder().findChildFiles (File::findFiles, false, "*.coilguitar"))
+    {
+        Calibration c;
+        auto x = XmlDocument::parse (f);
+        if (calibrationFromXml (x.get(), c)) names.addIfNotAlreadyThere (c.name);
+    }
+    names.sortNatural();
+    return names;
+}
+
+bool CoilminesProcessor::saveGuitarAs (const String& name)
+{
+    if (name.trim().isEmpty()) return false;
+    auto c = calibration(); c.name = name.trim();
+    setCalibration (c);
+    return guitarFileFor (c.name).existsAsFile();
+}
+
+bool CoilminesProcessor::loadGuitar (const String& name)
+{
+    auto x = XmlDocument::parse (guitarFileFor (name));
+    Calibration c;
+    if (! calibrationFromXml (x.get(), c)) return false;
+    setCalibration (c);
+    return true;
+}
+
+bool CoilminesProcessor::deleteGuitar (const String& name)
+{
+    const bool ok = guitarFileFor (name).deleteFile();
+    if (name == guitarName())
+    {
+        const auto rest = guitarNames();
+        if (rest.isEmpty()) newGuitar ("Spira T-407"); else loadGuitar (rest[0]);
+    }
+    return ok;
+}
+
+bool CoilminesProcessor::renameGuitar (const String& newName)
+{
+    if (newName.trim().isEmpty()) return false;
+    const auto old = guitarName();
+    auto c = calibration(); c.name = newName.trim();
+    setCalibration (c);
+    if (old != c.name) guitarFileFor (old).deleteFile();
+    return true;
+}
+
+void CoilminesProcessor::newGuitar (const String& name)
+{
+    Calibration c; c.name = name.trim().isEmpty() ? String ("New guitar") : name.trim();
+    setCalibration (c);
 }
 
 void CoilminesProcessor::startProfile (int position, int mode)
@@ -634,6 +721,7 @@ void CoilminesProcessor::getStateInformation (MemoryBlock& dest)
     state.setProperty ("presetFactory", factoryIndex.load(), nullptr);
     state.setProperty ("presetModified", modified.load(), nullptr);
     state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    state.setProperty ("guitar", guitarName(), nullptr);
     for (int i = 0; i < numLearn; ++i) state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
@@ -649,6 +737,9 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
             apvts.replaceState (state);
             setName (state.getProperty ("presetName", "Nazgul 7 Metal").toString(), (int) state.getProperty ("presetFactory", 0));
             modified = (bool) state.getProperty ("presetModified", false);
+            // guitare du projet : rechargee si elle est enregistree et differente de la guitare active
+            const String g = state.getProperty ("guitar", String()).toString();
+            if (g.isNotEmpty() && g != guitarName() && guitarNames().contains (g)) loadGuitar (g);
             updateModel (true);
         }
 }

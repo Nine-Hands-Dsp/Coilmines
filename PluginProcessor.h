@@ -106,12 +106,23 @@ public:
         double ceilHz[2] { 20000, 20000 };                  // au-dela : plus que du bruit dans la DI
         int method[2] { -1, -1 };                           // 0 QUICK, 1 STANDARD, 2 EXPERT
         int confidence[2] { 0, 0 };
+        juce::String name { "Spira T-407" };                // nom de la guitare (profil enregistre)
     };
     Calibration calibration() const { const juce::ScopedLock sl (calLock); return cal; }
     void setCalibration (const Calibration& c);
     bool saveCalibrationFile() const;                        // reutilisable dans les autres projets
     bool loadCalibrationFile();
     static juce::File calibrationFile();
+
+    // ---------------- guitares enregistrees (un fichier par guitare, nomme) ----------------
+    static juce::File guitarFolder();
+    static juce::StringArray guitarNames();
+    bool saveGuitarAs (const juce::String& name);            // enregistre le calibrage actuel sous ce nom (devient la guitare active)
+    bool loadGuitar (const juce::String& name);
+    bool deleteGuitar (const juce::String& name);
+    bool renameGuitar (const juce::String& newName);
+    void newGuitar (const juce::String& name);               // valeurs par defaut, sans profil
+    juce::String guitarName() const { return calibration().name; }
 
     // ---------------- profil de guitare (touche CAL) ----------------
     enum CalState { calIdle, calListening, calAnalysing, calDone, calFailed };

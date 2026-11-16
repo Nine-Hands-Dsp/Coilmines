@@ -7,7 +7,7 @@
 //   H : reponse electrique du micro charge par la guitare (R_dc + (L // R_p), C propre, potards // entree, cable)
 //   A : ouverture du micro sur la corde (humbucker : deux rangees de poles ; simple : fenetre), moyennee sur les cordes
 //   g : niveau de sortie relatif
-// Le gain correctif est plafonne en douceur (+12 dB) et la correction d'ouverture limitee (+6 dB) ; avec un profil,
+// Le gain correctif est plafonne en douceur (+18 dB) et la correction d'ouverture limitee (+10 dB) ; avec un profil,
 // aucune remontee au-dessus de la frequence ou la guitare n'a plus que du bruit. La reponse est realisee en phase minimale (cepstre) et
 // appliquee par juce::dsp::Convolution (latence nulle, fondu entre deux reponses).
 // Details et sources : tools/catalog/MODELE_SCIENTIFIQUE_COILMINES.md
@@ -86,7 +86,9 @@ inline double aperture (int kind, double d, const GuitarSetup& g, double f)
     {
         const double v = 2.0 * g.scale * g.openStrings[i];
         const double x = juce::MathConstants<double>::pi * f * d / v;
-        const double a = kind == 0 ? std::cos (x) : (std::abs (x) < 1e-9 ? 1.0 : std::sin (x) / x);
+        // humbucker : deux bobines a d d'entraxe, chacune avec sa fenetre de 12 mm ; simple bobinage : une fenetre de largeur d
+        auto sinc = [] (double u) { return std::abs (u) < 1e-9 ? 1.0 : std::sin (u) / u; };
+        const double a = kind == 0 ? std::cos (x) * sinc (juce::MathConstants<double>::pi * f * 0.012 / v) : sinc (x);
         acc += a * a;
     }
     return std::sqrt (acc / std::max (1, g.numStrings));
@@ -142,11 +144,11 @@ inline double correctionDb (const Slot& src, const Slot& dst, const GuitarSetup&
     f = std::clamp (f, 15.0, 20000.0);
     const double hs = std::abs (src.H (g, f)), ht = std::abs (dst.H (g, f));
     const double as = src.A (g, f), at = dst.A (g, f);
-    const double apRatio = std::min (at / std::max (as, 1.0e-6), std::pow (10.0, 6.0 / 20.0));
+    const double apRatio = std::min (at / std::max (as, 1.0e-6), std::pow (10.0, 10.0 / 20.0));
     double db = 20.0 * std::log10 (std::max (1.0e-9, ht / std::max (hs, 1.0e-9) * apRatio));
     // au-dessus du plafond mesure par le profil, on ne remonte plus rien (on remonterait le souffle)
     if (db > 0 && f > g.boostCeilHz) db *= std::clamp (1.0 - std::log2 (f / g.boostCeilHz), 0.0, 1.0);
-    return softLimitDb (db, 12.0);
+    return softLimitDb (db, 18.0);
 }
 
 // niveau moyen pondere par un spectre de guitare type (pente -3 dB/oct sous 1 kHz, -9 dB/oct au-dessus)

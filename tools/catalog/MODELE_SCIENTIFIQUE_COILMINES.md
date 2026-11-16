@@ -20,8 +20,9 @@ T(f) = [H_cible(f) · A_cible(f) · g_cible] / [H_source(f) · A_source(f) · g_
 - A : effet d'ouverture du micro sur la corde (§3) ;
 - g : niveau de sortie relatif (§4).
 
-Gain correctif plafonné en douceur à +12 dB (g' = 12·tanh(g/12)) et correction d'ouverture limitée à +6 dB :
-on ne remonte pas le bruit là où la DI n'a presque plus d'énergie. Réalisation en phase minimale (biquads),
+Gain correctif plafonné en douceur à +18 dB (g' = 18·tanh(g/18)) et correction d'ouverture limitée à +10 dB (v1.2 ;
++12 et +6 dB auparavant, ce qui écrasait l'écart entre humbucker et simple bobinage au-dessus de 3 kHz). Quand un profil
+existe, aucune remontée au-dessus du plafond de bruit mesuré (§5). Réalisation en phase minimale (biquads),
 coefficients recalculés hors du thread audio, fondu de 25 ms entre deux jeux.
 
 ## 2. Circuit équivalent d'un micro passif
@@ -35,6 +36,17 @@ R_p représente les pertes par courants de Foucault (capot, plaque, pôles) : el
 résonance, parfois jusqu'à la supprimer (Lemme). C'est un terme absent des prototypes v0.9/v1.1, qui
 surestimaient la bosse de 6 à 9 dB.
 
+Valeurs v1.2 (par construction) et sources :
+- humbucker ouvert alnico 700 kΩ : M. Sulzer (Music Electronics Forum, « A new model: the impedance of a humbucker
+  compared to measurements ») ajuste 875 kΩ en parallèle sur un humbucker de 4,5 H mesuré ;
+- humbucker ouvert céramique 550 kΩ : pôles et barre d'acier, plus de pertes que l'alnico (conductivité) ;
+- humbucker capoté (maillechort) 300 kΩ : plage 150-470 kΩ des modèles SPICE de micros capotés (ltspiceusers.ch) ;
+- Strat alnico 1,5 MΩ : contrôlé sur les mesures de S. Lawing (Q à vide 5,9 ; 2,5 avec un potard de 250 kΩ ; 1,6 avec
+  volume et tonalité 250 kΩ) : avec la capacité du câble, le modèle redonne ces Q ;
+- Tele chevalet (plaque d'acier) 400 kΩ, Tele manche capoté 300 kΩ, P-90 400 kΩ, Wide Range capoté 300 kΩ.
+Lemme : hauteur du pic de 0 à 12 dB selon le micro et la charge ; au-dessus, pente jusqu'à 18 dB/oct quand les
+courants de Foucault dominent.
+
 **Charge de la Spira T-407** (à confirmer par la mesure) : potards 500k + 500k, entrée Hi-Z de la l'interface audio supposée
 1 MΩ → R_l ≈ 200 kΩ ; câble 3 m ≈ 300 pF.
 
@@ -43,8 +55,10 @@ surestimaient la bosse de 6 à 9 dB.
 La vitesse de l'onde est constante sur une corde, quelle que soit la case : v = 2 · diapason · f_corde_à_vide.
 Spira 26,5" en Drop G♯ : de 70 m/s (G♯ grave) à 419 m/s (corde aiguë).
 
-- Humbucker (deux rangées de pôles à d ≈ 18 mm) : A = cos(π f d / v), premier creux à v / 2d,
-  soit 1,94 kHz sur la corde grave et 11,6 kHz sur la plus aiguë.
+- Humbucker (deux rangées de pôles à d ≈ 18 mm, chaque bobine avec sa propre fenêtre de 12 mm) :
+  A = cos(π f d / v) · sinc(f w / v), premier creux à v / 2d, soit 1,94 kHz sur la corde grave et 11,6 kHz sur la
+  plus aiguë (Lemme : creux de la corde de mi grave vers 3 kHz sur un humbucker standard en accordage E). La fenêtre
+  propre de chaque bobine (ajoutée en v1.2) rend le passage humbucker → simple bobinage plus marqué, comme en vrai.
 - Simple bobinage (fenêtre w) : A = sinc(f w / v) ; w estimé à 12 mm (Strat), 14 mm (Tele chevalet), 16 mm (P-90).
 
 Le signal est polyphonique et mono : on applique la moyenne en puissance sur les 7 cordes. Passer d'un humbucker
@@ -65,12 +79,18 @@ Le signal est polyphonique et mono : on applique la moyenne en puissance sur les
 Limite connue : DCR et inductance ne disent rien du magnétisme fin (traction des cordes sur le sustain,
 légère non-linéarité). Le potard Magnet de la pédale agit à part, sans prétendre changer l'aimant.
 
-## 5. Ce que la mesure de la Spira remplacera
+## 5. Profil du micro d'origine par écoute (touche CAL)
 
-Le micro source (Spira Villain, céramique, « 12k ») est aujourd'hui **estimé** : L ≈ 6,7 H ±12 %.
-Le mode Calibration (balayage par une petite bobine d'excitation posée sur le micro, enregistrement via la l'interface audio)
-mesurera directement H_source chevalet, manche et milieu ; il fixera aussi R_p et la charge réelle.
-Minimum utile : DCR de chaque micro au multimètre et valeur des potards.
+Le micro source (Spira Villain, céramique, « 12k ») est **estimé** (L ≈ 6,7 H ±12 %) tant qu'il n'est pas profilé.
+Le profil écoute la guitare : 2,5 s de silence (souffle de la chaîne, bande par bande), puis les attaques des notes et
+accords. À l'attaque, un micro (sensible à la vitesse de la corde) voit des harmoniques en 1/n (-6 dB/oct) ; après
+retrait du souffle, chaque attaque est ramenée à 0 dB entre 500 Hz et 1,5 kHz, et la médiane bande par bande (1/6
+d'octave) donne un spectre robuste. On y ajuste la résonance LC, les pertes R_p, la pente du jeu et un gain ; la
+confiance compare les ajustements faits sur les attaques paires et impaires.
+Vérification sur jeu simulé (cordes pincées, positions d'attaque variables, accords) passé dans quatre micros connus
+(pics de 1,7 à 4,5 kHz, du humbucker chargé au simple bobinage) : réponse retrouvée à 1,6 dB près au pire, pic à ±14 %.
+Minimum utile : DCR de chaque micro au multimètre et valeur des potards. Les profils sont enregistrés par guitare
+(`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`).
 
 ## 6. Fichiers
 
