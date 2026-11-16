@@ -1,0 +1,4 @@
+build/
+tools/catalog/out/
+tools/catalog/__pycache__/
+tools/art/__pycache__/

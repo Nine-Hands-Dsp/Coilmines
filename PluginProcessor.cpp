@@ -1,0 +1,661 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "NineHandsFolder.h"
+
+using namespace juce;
+
+//==============================================================================
+// Presets d'usine : jeux A / B (chevalet, manche)
+//==============================================================================
+static const CoilPreset factoryPresets[] =
+{
+    //  nom                     A chevalet  A manche   B chevalet  B manche   voix morph magnet body chime out  match
+    { "Nazgul 7 Metal",         "PM-022",   "PM-023",  "PM-058",   "PM-021",  0, 100,  0,  0,  0, 0, true },
+    { "JB / Jazz",              "PM-016",   "PM-017",  "PM-019",   "PM-018",  0, 100,  0,  0,  0, 0, true },
+    { "Vintage PAF",            "PM-002",   "PM-001",  "PM-056",   "PM-055",  0, 100,  0,  0,  0, 0, true },
+    { "EMG 81 / 85",            "PM-033",   "PM-034",  "PM-035",   "PM-034",  0, 100,  0,  0,  0, 0, true },
+    { "EMG 7 Strings",          "PM-036",   "PM-038",  "PM-037",   "PM-038",  0, 100,  0,  0,  0, 0, true },
+    { "Fluence Modern 7",       "PM-041",   "PM-042",  "PM-039",   "PM-040",  0, 100,  0,  0,  0, 0, true },
+    { "Fluence Classic",        "PM-044",   "PM-043",  "PM-045",   "PM-043",  1, 100,  0,  0,  0, 0, true },
+    { "Bare Knuckle Heavy",     "PM-046",   "PM-047",  "PM-050",   "PM-051",  0, 100,  0,  0,  0, 0, true },
+    { "BKP Juggernaut",         "PM-048",   "PM-049",  "PM-052",   "PM-051",  0, 100,  0,  0,  0, 0, true },
+    { "DiMarzio Classic",       "PM-026",   "PM-027",  "PM-029",   "PM-030",  0, 100,  0,  0,  0, 0, true },
+    { "DiMarzio Modern",        "PM-031",   "PM-032",  "PM-029",   "PM-028",  0, 100,  0,  0,  0, 0, true },
+    { "Strat Vintage",          "PM-008",   "PM-006",  "PM-011",   "PM-009",  0, 100,  0,  0,  0, 0, true },
+    { "Tele",                   "PM-013",   "PM-012",  "PM-015",   "PM-014",  0, 100,  0,  0,  0, 0, true },
+    { "P-90 & Wide Range",      "PM-005",   "PM-004",  "PM-057",   "PM-004",  0, 100,  0,  0,  0, 0, true },
+};
+
+int CoilminesProcessor::getNumFactoryPresets() { return (int) std::size (factoryPresets); }
+const CoilPreset& CoilminesProcessor::getFactoryPreset (int i) { return factoryPresets[(size_t) jlimit (0, getNumFactoryPresets() - 1, i)]; }
+
+//==============================================================================
+// Catalogue : cibles = tous les micros sauf ceux d'origine et les configurations combinees.
+// L'ordre suit PickupCatalog.h (ajouter les nouveaux micros a la fin : les projets gardent leurs choix).
+//==============================================================================
+const Array<int>& CoilminesProcessor::targetList()
+{
+    static const Array<int> list = []
+    {
+        Array<int> l;
+        for (int i = coil::numSources; i < coil::numPickups; ++i) if (coil::pickups[i].kind != 3) l.add (i);
+        return l;
+    }();
+    return list;
+}
+
+String CoilminesProcessor::pickupLabel (int c, bool withPos)
+{
+    const auto& d = coil::pickups[jlimit (0, coil::numPickups - 1, c)];
+    String s = String (d.brand) + " " + String (d.model);
+    if (withPos) s << (d.pos == 2 ? "  (B)" : d.pos == 0 ? "  (N)" : "");
+    return s;
+}
+
+int CoilminesProcessor::targetIndexOf (const char* id)
+{
+    const auto& l = targetList();
+    for (int i = 0; i < l.size(); ++i) if (String (coil::pickups[l[i]].id) == id) return i;
+    return 0;
+}
+
+//==============================================================================
+// MIDI Learn
+//==============================================================================
+const CoilminesProcessor::LearnDef& CoilminesProcessor::learnDef (int i)
+{
+    static const LearnDef defs[numLearn] =
+    {
+        { "morph",      "Morph",          learnContinuous },
+        { "magnet",     "Magnet",         learnContinuous },
+        { "body",       "Body",           learnContinuous },
+        { "chime",      "Chime",          learnContinuous },
+        { "output",     "Output",         learnContinuous },
+        { "position",   "Position",       learnSelector },
+        { "voice",      "Voice",          learnSelector },
+        { "match",      "Match Level",    learnToggle },
+        { "peak",       "Peak Protect",   learnToggle },
+        { "setB",       "A / B",          learnFootswitch },
+        { "footswitch", "Bypass",         learnFootswitch },
+        { "aBridge",    "Target A Bridge",learnSelector },
+    };
+    return defs[jlimit (0, numLearn - 1, i)];
+}
+
+int CoilminesProcessor::learnIndexOf (const String& id)
+{
+    for (int i = 0; i < numLearn; ++i) if (id == learnDef (i).id) return i;
+    return -1;
+}
+
+//==============================================================================
+static String pct (float v, int) { return String (roundToInt (v)) + " %"; }
+static String spct (float v, int) { return (v > 0.5f ? "+" : "") + String (roundToInt (v)) + " %"; }
+static String dbTxt (float v, int) { return (v > 0.05f ? "+" : "") + String (v, 1) + " dB"; }
+
+AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
+{
+    std::vector<std::unique_ptr<RangedAudioParameter>> p;
+    const auto& d = factoryPresets[0];
+    auto fl = [&] (const char* id, const char* name, NormalisableRange<float> r, float def, std::function<String (float, int)> txt)
+    {
+        p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, r, def, AudioParameterFloatAttributes().withStringFromValueFunction (txt)));
+    };
+    auto bl = [&] (const char* id, const char* name, bool def) { p.push_back (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, name, def)); };
+    auto ch = [&] (const char* id, const char* name, StringArray items, int def) { p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, name, items, def)); };
+
+    StringArray targets;
+    for (int c : targetList()) targets.add (pickupLabel (c));
+    ch ("position", "Position", { "Neck", "Both", "Bridge" }, 2);
+    ch ("aBridge", "Target A Bridge", targets, targetIndexOf (d.aBridge));
+    ch ("aNeck",   "Target A Neck",   targets, targetIndexOf (d.aNeck));
+    ch ("bBridge", "Target B Bridge", targets, targetIndexOf (d.bBridge));
+    ch ("bNeck",   "Target B Neck",   targets, targetIndexOf (d.bNeck));
+    bl ("setB", "A / B", false);
+    ch ("voice", "Voice", { "1", "2", "3" }, d.voice);
+    fl ("morph",  "Morph",  { 0.0f, 100.0f, 0.01f }, d.morph, pct);
+    fl ("magnet", "Magnet", { -100.0f, 100.0f, 0.01f }, d.magnet, spct);
+    fl ("body",   "Body",   { -100.0f, 100.0f, 0.01f }, d.body, spct);
+    fl ("chime",  "Chime",  { -100.0f, 100.0f, 0.01f }, d.chime, spct);
+    fl ("output", "Output", { -12.0f, 12.0f, 0.01f }, d.output, dbTxt);
+    bl ("match", "Match Level", d.match);
+    bl ("peak", "Peak Protect", true);
+    bl ("footswitch", "Footswitch", true);
+    ch ("midiFsMode", "MIDI Footswitch Mode", { "Latching (127 / 0)", "Momentary (toggle)" }, 0);
+    return { p.begin(), p.end() };
+}
+
+static const char* const rawIds[] = { "position", "aBridge", "aNeck", "bBridge", "bNeck", "setB", "voice", "morph", "magnet", "body", "chime", "output",
+                                      "match", "peak", "footswitch", "midiFsMode" };
+enum { rPos, rAB, rAN, rBB, rBN, rSetB, rVoice, rMorph, rMagnet, rBody, rChime, rOut, rMatch, rPeak, rFs, rMidiFs, numRaw };
+
+CoilminesProcessor::CoilminesProcessor()
+    : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
+                                       .withOutput ("Output", AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "COILMINES", createLayout())
+{
+    for (int i = 0; i < numRaw; ++i) raw[i] = apvts.getRawParameterValue (rawIds[i]);
+    for (int i = 0; i < numLearn; ++i) { pendingValue[i] = 0.0f; pendingSet[i] = false; learnParam[i] = apvts.getParameter (learnDef (i).id); }
+    resetMidiMap();
+    loadCalibrationFile();          // calibrage de la guitare, commun a tous les projets
+    updateModel (true);
+    startTimerHz (60);
+}
+
+CoilminesProcessor::~CoilminesProcessor()
+{
+    stopTimer();
+    if (analyser != nullptr) analyser->stopThread (4000);
+}
+
+bool CoilminesProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    const auto in = layouts.getMainInputChannelSet(), out = layouts.getMainOutputChannelSet();
+    if (out != AudioChannelSet::mono() && out != AudioChannelSet::stereo()) return false;
+    return in == AudioChannelSet::mono() || in == AudioChannelSet::stereo();
+}
+
+void CoilminesProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    sr = sampleRate; maxBlock = jmax (16, samplesPerBlock);
+    conv.prepare ({ sampleRate, (uint32) maxBlock, 1 });
+    dryBuf.setSize (1, maxBlock * 2, false, true, true);
+    sweepLen = sweepSpec.totalSamples (sr);
+    sweepRec.assign ((size_t) sweepLen, 0.0f);
+    for (auto& r : ramps) { r.active = false; r.left = 0; }
+    dcX = dcY = 0;
+    modelKey.clear();
+    updateModel (true);
+}
+
+void CoilminesProcessor::setParamValue (const String& id, float v)
+{
+    if (auto* prm = apvts.getParameter (id))
+    {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+        prm->endChangeGesture();
+    }
+}
+
+void CoilminesProcessor::queueParam (int i, float norm01)
+{
+    pendingValue[i].store (norm01, std::memory_order_relaxed);
+    pendingSet[i].store (true, std::memory_order_release);
+}
+
+//==============================================================================
+// Modele : micro d'origine (estime ou mesure) et micros cibles a la position du selecteur
+//==============================================================================
+coil::GuitarSetup CoilminesProcessor::guitarSetup() const
+{
+    coil::GuitarSetup g;
+    const auto c = calibration();
+    g.potVol = g.potTone = c.potK * 1e3; g.inputZ = c.inputK * 1e3; g.cableC = c.cableM * 100e-12;
+    return g;
+}
+
+coil::Slot CoilminesProcessor::sourceSlot (int position) const
+{
+    const auto c = calibration();
+    coil::Slot s;
+    auto coilFor = [&] (int p)       // p : 0 manche, 1 chevalet
+    {
+        const auto& def = coil::pickups[p == 1 ? 0 : 1];
+        coil::PassiveCoil k = coil::fromDef (def);
+        k.R = (p == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
+        if (c.measured[p]) { k.L = c.L[p]; k.C = jmax (40e-12, c.C[p] - c.cableM * 100e-12); k.Rp = c.Rp[p]; }
+        else k.L = 0.8351 * std::pow (k.R / 1e3, 0.8371);       // loi de calage L(R) des humbuckers (tools/catalog)
+        return k;
+    };
+    if (position == 1) { s.n = 2; s.coils[0] = coilFor (0); s.coils[1] = coilFor (1); s.defs[0] = &coil::pickups[1]; s.defs[1] = &coil::pickups[0]; }
+    else { s.n = 1; const int p = position == 2 ? 1 : 0; s.coils[0] = coilFor (p); s.defs[0] = &coil::pickups[p == 1 ? 0 : 1]; }
+    return s;
+}
+
+coil::Slot CoilminesProcessor::targetSlot (int position, bool setB) const
+{
+    const auto& l = targetList();
+    auto pick = [&] (int rawIdx) { return l[jlimit (0, l.size() - 1, roundToInt (raw[rawIdx]->load()))]; };
+    const int bridge = pick (setB ? rBB : rAB), neck = pick (setB ? rBN : rAN);
+    coil::Slot s; s.voice = roundToInt (raw[rVoice]->load());
+    auto put = [&] (int i, int c) { s.defs[i] = &coil::pickups[c]; s.coils[i] = coil::fromDef (coil::pickups[c]); };
+    if (position == 1) { s.n = 2; put (0, neck); put (1, bridge); }
+    else { s.n = 1; put (0, position == 2 ? bridge : neck); }
+    return s;
+}
+
+void CoilminesProcessor::updateModel (bool force)
+{
+    const int position = jlimit (0, 2, roundToInt (raw[rPos]->load()));
+    const bool setB = raw[rSetB]->load() > 0.5f;
+    coil::Shape sh;
+    sh.morph = raw[rMorph]->load() * 0.01f;
+    sh.bodyDb = raw[rBody]->load() * 0.06f;           // +/- 6 dB
+    sh.chimeDb = raw[rChime]->load() * 0.06f;
+    sh.magnetDb = raw[rMagnet]->load() * 0.025f;      // aimant plus fort : jusqu'a +2,5 dB
+    sh.outputDb = raw[rOut]->load();
+    sh.matchLevel = raw[rMatch]->load() > 0.5f;
+    nlTarget = jmax (0.0f, raw[rMagnet]->load() * 0.0025f);
+
+    String key;
+    key << position << "|" << (int) setB;
+    for (int i : { rAB, rAN, rBB, rBN, rVoice }) key << "|" << roundToInt (raw[i]->load());
+    key << "|" << String (sh.morph, 3) << "|" << String (sh.bodyDb, 2) << "|" << String (sh.chimeDb, 2) << "|" << String (sh.magnetDb, 2)
+        << "|" << String (sh.outputDb, 2) << "|" << (int) sh.matchLevel << "|" << calRevision << "|" << sr;
+    const double now = Time::getMillisecondCounterHiRes();
+    if (! force && (key == modelKey || now - lastModelMs < 30.0)) return;
+    modelKey = key; lastModelMs = now;
+
+    const auto g = guitarSetup();
+    const auto src = sourceSlot (position), dst = targetSlot (position, setB), dstOther = targetSlot (position, ! setB);
+    auto ir = designer.design ([&] (double f)
+    {
+        double db = sh.morph * coil::correctionDb (src, dst, g, f);
+        return db + coil::shelfDb (f, 160.0, sh.bodyDb, false) + coil::shelfDb (f, 4200.0, sh.chimeDb, true);
+    }, sr);
+    // niveau (Match Level ou ecart reel), calcule sur la grille d'affichage
+    std::vector<double> freqs;
+    for (int i = 0; i < 160; ++i) freqs.push_back (40.0 * std::pow (20000.0 / 40.0, i / 159.0));
+    const auto cur = coil::fullCurve (src, dst, g, sh, freqs);
+    ir.applyGain ((float) Decibels::decibelsToGain (cur.levelDb));
+    conv.loadImpulseResponse (std::move (ir), sr, dsp::Convolution::Stereo::no, dsp::Convolution::Trim::no, dsp::Convolution::Normalise::no);
+
+    const auto other = coil::fullCurve (src, dstOther, g, sh, freqs);
+    disp.freqs = freqs; disp.db = cur.db; disp.dbOther = other.db;
+    const auto c = calibration();
+    const int p = position == 2 ? 1 : 0;
+    disp.source = String::fromUTF8 (position == 1 ? "Spira T-407  \xc2\xb7  Villain x2" : "Spira T-407  \xc2\xb7  Villain");
+    disp.calibrated = position == 1 ? (c.measured[0] && c.measured[1]) : c.measured[p];
+    disp.sourceState = disp.calibrated ? "CALIBRATED" : "ESTIMATED";
+    auto name = [&] (const coil::Slot& s)
+    {
+        if (s.n == 2) return String (s.defs[1]->model) + " + " + String (s.defs[0]->model);
+        return String (s.defs[0]->brand) + " " + String (s.defs[0]->model);
+    };
+    disp.target = name (dst); disp.other = name (dstOther);
+    disp.position = position == 2 ? "BRIDGE" : position == 1 ? "BOTH" : "NECK";
+    disp.voiceUsed = false;
+    for (int i = 0; i < dst.n; ++i) if (dst.defs[i] != nullptr && dst.defs[i]->kind == 2) disp.voiceUsed = true;
+    ++disp.revision;
+}
+
+// Anti-gel : jamais d'appel a l'hote depuis le thread audio ; modele recalcule ici (thread de messages)
+void CoilminesProcessor::timerCallback()
+{
+    bool any = false;
+    for (int i = 0; i < numLearn; ++i)
+        if (pendingSet[i].exchange (false, std::memory_order_acquire))
+            if (auto* prm = learnParam[i]) { prm->setValueNotifyingHost (pendingValue[i].load (std::memory_order_relaxed)); any = true; }
+    if (any) { modified = true; ++presetCounter; }
+    const int pp = pendingProgram.exchange (-1);
+    if (pp >= 0) applyFactoryPreset (pp);
+    updateModel (false);
+
+    // balayage termine : analyse sur un fil a part
+    if (calState.load() == calAnalysing && analyser == nullptr)
+    {
+        struct Job : public Thread
+        {
+            Job (CoilminesProcessor& o) : Thread ("Coilmines calibration"), owner (o) {}
+            void run() override
+            {
+                const auto c = owner.calibration();
+                const double rdc = (owner.sweepPos == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
+                auto res = coil::SweepAnalyser::analyse (owner.sweepRec, owner.sweepSpec, owner.sr, rdc, owner.guitarSetup());
+                { const ScopedLock sl (owner.calLock); owner.calResult = res; }
+                owner.calState = res.ok ? calDone : calFailed;
+            }
+            CoilminesProcessor& owner;
+        };
+        analyser = std::make_unique<Job> (*this);
+        analyser->startThread();
+    }
+    if (analyser != nullptr && ! analyser->isThreadRunning()) analyser.reset();
+}
+
+//==============================================================================
+// Calibrage
+//==============================================================================
+void CoilminesProcessor::setCalibration (const Calibration& c)
+{
+    { const ScopedLock sl (calLock); cal = c; }
+    ++calRevision;
+    saveCalibrationFile();
+    updateModel (true);
+}
+
+File CoilminesProcessor::calibrationFile()
+{
+    return File::getSpecialLocation (File::userApplicationDataDirectory)
+             .getChildFile (nhd::folderName()).getChildFile ("Coilmines").getChildFile ("Guitar calibration.xml");
+}
+
+bool CoilminesProcessor::saveCalibrationFile() const
+{
+    const auto c = calibration();
+    XmlElement x ("CoilminesCalibration");
+    x.setAttribute ("guitar", "Spira T-407");
+    x.setAttribute ("dcrBridge", c.dcrBridge); x.setAttribute ("dcrNeck", c.dcrNeck);
+    x.setAttribute ("potK", c.potK); x.setAttribute ("inputK", c.inputK); x.setAttribute ("cableM", c.cableM);
+    for (int p = 0; p < 2; ++p)
+    {
+        const String k = p == 1 ? "bridge" : "neck";
+        x.setAttribute (k + "Measured", c.measured[p]);
+        x.setAttribute (k + "L", c.L[p]); x.setAttribute (k + "C", c.C[p]); x.setAttribute (k + "Rp", c.Rp[p]); x.setAttribute (k + "Fit", c.fit[p]);
+    }
+    auto f = calibrationFile(); f.getParentDirectory().createDirectory();
+    return x.writeTo (f);
+}
+
+bool CoilminesProcessor::loadCalibrationFile()
+{
+    auto x = XmlDocument::parse (calibrationFile());
+    if (x == nullptr) return false;
+    Calibration c;
+    c.dcrBridge = x->getDoubleAttribute ("dcrBridge", 12.0); c.dcrNeck = x->getDoubleAttribute ("dcrNeck", 12.0);
+    c.potK = x->getDoubleAttribute ("potK", 500.0); c.inputK = x->getDoubleAttribute ("inputK", 1000.0); c.cableM = x->getDoubleAttribute ("cableM", 3.0);
+    for (int p = 0; p < 2; ++p)
+    {
+        const String k = p == 1 ? "bridge" : "neck";
+        c.measured[p] = x->getBoolAttribute (k + "Measured", false);
+        c.L[p] = x->getDoubleAttribute (k + "L"); c.C[p] = x->getDoubleAttribute (k + "C"); c.Rp[p] = x->getDoubleAttribute (k + "Rp"); c.fit[p] = x->getDoubleAttribute (k + "Fit");
+    }
+    { const ScopedLock sl (calLock); cal = c; }
+    ++calRevision;
+    return true;
+}
+
+void CoilminesProcessor::startSweep (int position)
+{
+    if (calState.load() == calRunning || calState.load() == calAnalysing) return;
+    sweepPos = jlimit (0, 1, position);
+    if ((int) sweepRec.size() != sweepLen) sweepRec.assign ((size_t) jmax (1, sweepLen), 0.0f);
+    std::fill (sweepRec.begin(), sweepRec.end(), 0.0f);
+    calProgress = 0.0f;
+    sweepIdx = 0;
+    calState = calRunning;
+}
+
+void CoilminesProcessor::cancelSweep()
+{
+    if (calState.load() == calRunning) calState = calIdle;
+}
+
+void CoilminesProcessor::acceptSweep()
+{
+    const auto r = lastCalResult();
+    if (! r.ok) return;
+    auto c = calibration();
+    c.measured[sweepPos] = true; c.L[sweepPos] = r.L; c.C[sweepPos] = r.C; c.Rp[sweepPos] = r.Rp; c.fit[sweepPos] = r.fitDb;
+    setCalibration (c);
+    calState = calIdle;
+}
+
+//==============================================================================
+void CoilminesProcessor::handleMidi (MidiBuffer& midi)
+{
+    const bool latching = raw[rMidiFs]->load() < 0.5f;
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        const int64 when = sampleClock + meta.samplePosition;
+        if (m.isController())
+        {
+            const int cc = m.getControllerNumber(), v = m.getControllerValue();
+            const int lt = learnTarget.load();
+            if (lt >= 0 && lt < numLearn && cc < 120)
+            {
+                if (learnDef (lt).type == learnFootswitch && v < 64) continue;
+                for (int j = 0; j < numLearn; ++j) if (j != lt && ccMap[j].load() == cc) ccMap[j].store (-1);
+                ccMap[lt].store (cc); ramps[lt].msb = -1; prevCC[lt] = v;
+                lastLearned.store (lt); learnTarget.store (-1); ++midiCounter;
+                continue;
+            }
+            int ctl = -1;
+            for (int j = 0; j < numLearn; ++j) if (ccMap[j].load (std::memory_order_relaxed) == cc) { ctl = j; break; }
+            int lsbOf = -1;
+            if (ctl < 0)
+                for (int k = 0; k < numLearn; ++k)
+                {
+                    const int msbCC = ccMap[k].load (std::memory_order_relaxed);
+                    if (learnDef (k).type == learnContinuous && msbCC >= 0 && msbCC < 32 && cc == msbCC + 32) { lsbOf = k; break; }
+                }
+            auto continuous = [&] (int k, float raw01)
+            {
+                auto& r = ramps[k];
+                if (raw01 < r.lo) r.lo = raw01;
+                if (raw01 > r.hi) r.hi = raw01;
+                float v01 = (r.hi - r.lo > 0.4f) ? (raw01 - r.lo) / (r.hi - r.lo) : raw01;     // course apprise
+                v01 = jlimit (0.0f, 1.0f, (v01 - 0.02f) / 0.96f);                               // zones mortes aux butees
+                if (! r.active) r.value = learnParam[k]->getValue();
+                r.left = (int) jlimit (0.002 * sr, 0.040 * sr, (double) (when - r.lastTime));
+                r.lastTime = when; r.target = v01; r.step = (r.target - r.value) / (float) r.left; r.active = true;
+                queueParam (k, v01);
+            };
+            if (ctl >= 0)
+            {
+                const auto& d = learnDef (ctl);
+                if (d.type == learnContinuous) { ramps[ctl].msb = v; continuous (ctl, v / 127.0f); }
+                else if (d.type == learnSelector)
+                {
+                    if (auto* c = dynamic_cast<AudioParameterChoice*> (learnParam[ctl]))
+                    {
+                        const int nItems = c->choices.size();
+                        queueParam (ctl, c->convertTo0to1 ((float) jmin (nItems - 1, v * nItems / 128)));
+                    }
+                }
+                else
+                {
+                    int& prev = prevCC[ctl];
+                    const float cur = pendingSet[ctl].load() ? pendingValue[ctl].load() : learnParam[ctl]->getValue();
+                    if (latching)                   queueParam (ctl, v >= 64 ? 1.0f : 0.0f);
+                    else if (v >= 64 && prev < 64)  queueParam (ctl, cur > 0.5f ? 0.0f : 1.0f);
+                    prev = v;
+                }
+                ++midiCounter;
+            }
+            else if (lsbOf >= 0 && ramps[lsbOf].msb >= 0)
+            {
+                continuous (lsbOf, (float) (ramps[lsbOf].msb * 128 + v) / 16383.0f);
+                ++midiCounter;
+            }
+        }
+        else if (m.isProgramChange())
+        {
+            const int pc = m.getProgramChangeNumber();
+            if (pc < getNumFactoryPresets()) pendingProgram = pc;
+            ++midiCounter;
+        }
+    }
+    midi.clear();
+}
+
+void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
+{
+    ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    handleMidi (midi);
+    const int nIn = getTotalNumInputChannels();
+    if (nIn == 1 && buffer.getNumChannels() > 1) buffer.copyFrom (1, 0, buffer, 0, 0, n);
+    for (int c = jmax (nIn, nIn == 1 ? 2 : nIn); c < getTotalNumOutputChannels(); ++c) buffer.clear (c, 0, n);
+    if (n == 0) return;
+    for (auto& r : ramps)
+        if (r.active)
+        {
+            const int adv = jmin (r.left, n);
+            r.value += r.step * (float) adv; r.left -= adv;
+            if (r.left <= 0) { r.value = r.target; r.active = false; }
+        }
+
+    const int nCh = jmin (2, buffer.getNumChannels());
+    float* x = buffer.getWritePointer (0);
+    float inPk = 0.0f;
+    for (int i = 0; i < n; ++i) inPk = jmax (inPk, std::abs (x[i]));
+    inLevel.store (inPk, std::memory_order_relaxed);
+
+    // ---- calibrage : le plugin joue le balayage sur sa sortie et enregistre son entree
+    if (calState.load (std::memory_order_acquire) == calRunning)
+    {
+        int idx = sweepIdx.load();
+        for (int i = 0; i < n; ++i, ++idx)
+        {
+            if (idx < sweepLen) sweepRec[(size_t) idx] = x[i];
+            const float s = idx < sweepLen ? coil::sweepSample (sweepSpec, sr, idx) : 0.0f;
+            for (int c = 0; c < nCh; ++c) buffer.setSample (c, i, s);
+        }
+        sweepIdx = idx;
+        calProgress = (float) jmin (1.0, (double) idx / jmax (1, sweepLen));
+        if (idx >= sweepLen) calState = calAnalysing;
+        outLevel.store (0.0f);
+        sampleClock += n;
+        return;
+    }
+
+    // ---- traitement : aimant (legere non-linearite paire), convolution du modele, protection des crêtes
+    const bool active = raw[rFs]->load() > 0.5f;
+    const bool peak = raw[rPeak]->load() > 0.5f;
+    if (dryBuf.getNumSamples() < n) dryBuf.setSize (1, n, false, false, true);
+    dryBuf.copyFrom (0, 0, x, n);
+    const float nlT = nlTarget.load();
+    for (int i = 0; i < n; ++i)
+    {
+        nlAmount += 0.0005f * (nlT - nlAmount);
+        const float y = x[i] + nlAmount * x[i] * x[i];
+        // passe-haut 5 Hz : retire la composante continue creee par le terme pair
+        const float hp = y - dcX + 0.99935f * dcY; dcX = y; dcY = hp;
+        x[i] = hp;
+    }
+    {
+        float* chans[1] = { x };
+        dsp::AudioBlock<float> blk (chans, 1, (size_t) n);
+        conv.process (dsp::ProcessContextReplacing<float> (blk));
+    }
+    const float* dry = dryBuf.getReadPointer (0);
+    float outPk = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        bypassMix += ((active ? 1.0f : 0.0f) - bypassMix) * 0.0025f;          // fondu ~20 ms
+        float y = dry[i] + bypassMix * (x[i] - dry[i]);
+        if (peak && bypassMix > 0.0f)
+        {
+            const float t = 0.891f, a = std::abs (y);                          // -1 dBFS : genou doux
+            if (a > t) y = std::copysign (t + (1.0f - t) * std::tanh ((a - t) / (1.0f - t)), y);
+        }
+        x[i] = y; outPk = jmax (outPk, std::abs (y));
+    }
+    if (nCh > 1) buffer.copyFrom (1, 0, x, n);
+    outLevel.store (outPk, std::memory_order_relaxed);
+    sampleClock += n;
+}
+
+//==============================================================================
+// Presets
+//==============================================================================
+void CoilminesProcessor::applyPreset (const CoilPreset& p)
+{
+    setParamValue ("aBridge", (float) targetIndexOf (p.aBridge)); setParamValue ("aNeck", (float) targetIndexOf (p.aNeck));
+    setParamValue ("bBridge", (float) targetIndexOf (p.bBridge)); setParamValue ("bNeck", (float) targetIndexOf (p.bNeck));
+    setParamValue ("voice", (float) p.voice); setParamValue ("morph", p.morph); setParamValue ("magnet", p.magnet);
+    setParamValue ("body", p.body); setParamValue ("chime", p.chime); setParamValue ("output", p.output);
+    setParamValue ("match", p.match ? 1.0f : 0.0f);
+}
+
+void CoilminesProcessor::applyFactoryPreset (int i)
+{
+    i = jlimit (0, getNumFactoryPresets() - 1, i);
+    applyPreset (factoryPresets[(size_t) i]);
+    setName (factoryPresets[(size_t) i].name, i);
+}
+
+void CoilminesProcessor::setCurrentProgram (int i)
+{
+    if (MessageManager::getInstance()->isThisTheMessageThread()) applyFactoryPreset (i);
+    else pendingProgram = i;
+}
+
+File CoilminesProcessor::userPresetFolder()
+{
+    return File::getSpecialLocation (File::userApplicationDataDirectory)
+             .getChildFile (nhd::folderName()).getChildFile ("Coilmines").getChildFile ("User Presets");
+}
+
+StringArray CoilminesProcessor::userPresetNames() const
+{
+    StringArray names;
+    for (const auto& f : userPresetFolder().findChildFiles (File::findFiles, false, "*.preset"))
+        names.add (f.getFileNameWithoutExtension());
+    names.sortNatural();
+    return names;
+}
+
+static const char* const presetParamIds[] = { "aBridge", "aNeck", "bBridge", "bNeck", "voice", "morph", "magnet", "body", "chime", "output", "match", "peak" };
+
+bool CoilminesProcessor::saveUserPreset (const String& nameIn)
+{
+    const auto name = File::createLegalFileName (nameIn.trim());
+    if (name.isEmpty() || name.equalsIgnoreCase ("Default")) return false;
+    auto dir = userPresetFolder(); dir.createDirectory();
+    XmlElement x ("CoilminesPreset");
+    x.setAttribute ("name", name);
+    for (auto* id : presetParamIds) x.setAttribute (id, (double) plain (id));
+    const bool ok = x.writeTo (dir.getChildFile (name + ".preset"));
+    if (ok) setName (name, -1);
+    return ok;
+}
+
+bool CoilminesProcessor::loadUserPreset (const String& name)
+{
+    auto x = XmlDocument::parse (userPresetFolder().getChildFile (name + ".preset"));
+    if (x == nullptr) return false;
+    for (auto* id : presetParamIds) if (x->hasAttribute (id)) setParamValue (id, (float) x->getDoubleAttribute (id));
+    setName (name, -1);
+    return true;
+}
+
+bool CoilminesProcessor::deleteUserPreset (const String& name)
+{
+    const bool ok = userPresetFolder().getChildFile (name + ".preset").deleteFile();
+    if (ok && presetName() == name && ! presetIsFactory()) { modified = true; ++presetCounter; }
+    return ok;
+}
+
+void CoilminesProcessor::stepPreset (int delta)
+{
+    const auto users = userPresetNames();
+    const int nf = getNumFactoryPresets(), total = nf + users.size();
+    int cur = factoryIndex.load();
+    if (cur < 0) { const int u = users.indexOf (presetName()); cur = u >= 0 ? nf + u : (delta > 0 ? -1 : 0); }
+    const int next = ((cur + delta) % total + total) % total;
+    if (next < nf) applyFactoryPreset (next); else loadUserPreset (users[next - nf]);
+}
+
+//==============================================================================
+void CoilminesProcessor::getStateInformation (MemoryBlock& dest)
+{
+    auto state = apvts.copyState();
+    state.setProperty ("presetName", presetName(), nullptr);
+    state.setProperty ("presetFactory", factoryIndex.load(), nullptr);
+    state.setProperty ("presetModified", modified.load(), nullptr);
+    state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    for (int i = 0; i < numLearn; ++i) state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
+}
+
+void CoilminesProcessor::setStateInformation (const void* data, int size)
+{
+    if (auto xml = getXmlFromBinary (data, size))
+        if (xml->hasTagName (apvts.state.getType()))
+        {
+            auto state = ValueTree::fromXml (*xml);
+            for (int i = 0; i < numLearn; ++i) ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + learnDef (i).id, -1)));
+            uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
+            apvts.replaceState (state);
+            setName (state.getProperty ("presetName", "Nazgul 7 Metal").toString(), (int) state.getProperty ("presetFactory", 0));
+            modified = (bool) state.getProperty ("presetModified", false);
+            updateModel (true);
+        }
+}
+
+AudioProcessorEditor* CoilminesProcessor::createEditor() { return new CoilminesEditor (*this); }
+AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new CoilminesProcessor(); }
