@@ -10,7 +10,8 @@
 //      et 1,5 kHz ; puis MEDIANE bande par bande sur toutes les attaques (robuste aux notes isolees, aux creux de position
 //      d'attaque et aux bruits de mediator) ;
 //   3) ajustement : spectre = |H_micro(f)| x ouverture(f) x pente du jeu x gain ; inconnues : resonance LC (donc L, la
-//      capacite etant connue), pertes R_p, pente (a priori -6 dB/oct) et gain ;
+//      capacite etant connue), pertes R_p, pente (a priori -6 dB/oct) et gain. Aucune mesure au multimetre : la DCR et
+//      la charge (potards 500 k, entree 1 M, cable 3 m) sont prises par defaut ; l'ajustement absorbe leurs ecarts ;
 //   4) confiance : meme ajustement sur les attaques paires et impaires ; les deux reponses doivent concorder (ecart en dB).
 // Le plafond (frequence au-dela de laquelle le jeu ne depasse plus le souffle de 12 dB) interdit ensuite toute remontee.
 //==============================================================================
@@ -26,26 +27,30 @@ inline const ProfileMode& profileMode (int m)
 {
     static const ProfileStep silence { "SILENCE", "Mute all the strings with your hand, don't play.", -1, 2.5 };
     static const ProfileMode modes[3] = {
-        { "QUICK", "Play freely, as usual.", "ABOUT 25 S", 2,
-          { silence, { "PLAY FREELY", "Riffs, single notes and chords, as you usually play.", 0, 18.0 } } },
-        { "STANDARD", "Single notes, then chords.", "ABOUT 1 MIN", 3,
+        { "QUICK", "Play freely, as usual.", "ABOUT 30 S", 2,
+          { silence, { "PLAY FREELY", "Riffs, single notes and chords, as you usually play.", 0, 25.0 } } },
+        { "STANDARD", "Single notes, then chords.", "ABOUT 90 S", 3,
           { silence,
-            { "SINGLE NOTES", "One note at a time on every string, let each one ring.", 14, 6.0 },
-            { "CHORDS", "Strum open and barre chords, let them ring.", 6, 5.0 } } },
-        { "EXPERT", "Whole neck, then chords.", "ABOUT 2 MIN", 5,
+            { "SINGLE NOTES", "One note at a time on every string, all over the neck, let each one ring.", 21, 9.0 },
+            { "CHORDS", "Strum open and barre chords, let them ring.", 10, 8.0 } } },
+        { "EXPERT", "Whole neck, then chords.", "ABOUT 3 MIN", 5,
           { silence,
-            { "OPEN STRINGS", "Pick each open string, low to high, let it ring.", 7, 5.0 },
-            { "MID NECK", "One note per string, around frets 5 to 7.", 7, 4.0 },
-            { "HIGH NECK", "One note per string, at fret 12 and above.", 7, 4.0 },
-            { "CHORDS", "Chords low, middle and high on the neck, let them ring.", 8, 5.0 } } } };
+            { "OPEN STRINGS", "Pick each open string twice, low to high, let it ring.", 14, 8.0 },
+            { "MID NECK", "Two notes per string, around frets 5 to 7.", 14, 7.0 },
+            { "HIGH NECK", "Two notes per string, at fret 12 and above.", 14, 7.0 },
+            { "CHORDS", "Chords low, middle and high on the neck, let them ring.", 12, 8.0 } } } };
     return modes[std::clamp (m, 0, 2)];
 }
+
+// mode 3 : balayage par une oreillette (CoilEngine.h, SweepAnalyser)
+inline const char* profileModeName (int m) { return m == 3 ? "EARBUD" : profileMode (m).name; }
 
 struct ProfileResult
 {
     bool ok = false; juce::String message; int mode = 0, confidence = 0;     // 0 faible, 1 moyenne, 2 haute
     double L = 0, C = 0, Rp = 0, fitDb = 0, ceilHz = 20000, peakHz = 0, slope = 0, stability = 99;  // C = capacite propre + cable ; stabilite en dB (moitie paire contre impaire)
     int frames = 0, attacks = 0;
+    bool darkInput = false;                           // DI bien plus sombre que prevu : entree non Hi-Z, tonalite baissee ?
     std::vector<double> rawFreqs, rawDb;               // spectre median des attaques (diagnostic)
     std::vector<double> freqs, measuredDb, fittedDb;   // reponse du micro deduite du jeu (points) et modele (trait), 0 dB a 500 Hz
 };
@@ -195,6 +200,11 @@ public:
         else if (r.fitDb < 2.5 && r.stability < 4.0 && r.attacks >= 12 && seesPeak) r.confidence = 1;
         else r.confidence = 0;
         if (mode == 0) r.confidence = std::min (r.confidence, 1);      // QUICK : estimation rapide, jamais « haute »
+        {   // resonance collee a la borne basse : la DI est plus sombre que n'importe quel micro de cette DCR sous 500 k / 1 M
+            const double Lest = 0.8351 * std::pow (Rdc / 1e3, 0.8371);
+            r.darkInput = r.L > 3.5 * Lest;
+            if (r.darkInput) r.confidence = std::min (r.confidence, 1);
+        }
         r.ok = r.confidence >= 1;
         r.message = r.ok ? juce::String ("PROFILED")
                          : (! seesPeak ? juce::String ("TOO MUCH NOISE : THE PICKUP PEAK IS HIDDEN")
@@ -236,18 +246,19 @@ private:
                 double e = 0;
                 for (auto i : idx) { const double d = model (p, fq[i]) - md[i]; e += d * d; }
                 e /= (double) idx.size();
-                e += 0.25 * std::pow ((p[0] - std::log (f0est)) / 0.6, 2.0) + 0.25 * std::pow ((p[1] - std::log (rp0)) / 0.5, 2.0)
-                   + 0.25 * std::pow ((p[3] + 6.0) / 1.5, 2.0);       // corde vue par le micro a l'attaque : -6 dB/oct
-                if (p[0] < std::log (700.0) || p[0] > std::log (16000.0)) e += 1e6;
-                if (p[1] < std::log (30e3) || p[1] > std::log (10e6)) e += 1e6;
-                if (p[3] < -30.0 || p[3] > 6.0) e += 1e6;
+                e += 0.25 * std::pow ((p[0] - std::log (f0est)) / 1.0, 2.0) + 0.25 * std::pow ((p[1] - std::log (rp0)) / 0.5, 2.0)
+                   + 0.25 * std::pow ((p[3] + 8.0) / 3.0, 2.0);       // attaque au mediator : -6 dB/oct en theorie, -10 mesure sur une vraie DI
+                // bornes : resonance LC entre la moitie et 1,8 fois l estimation (L x0,3 a x4 : charge reelle inconnue), pertes 150 k a 3 M
+                if (p[0] < std::log (f0est / std::sqrt (4.0)) || p[0] > std::log (f0est / std::sqrt (0.3))) e += 1e6;
+                if (p[1] < std::log (150e3) || p[1] > std::log (3e6)) e += 1e6;
+                if (p[3] < -16.0 || p[3] > 0.0) e += 1e6;
                 return e;
             };
             Out best; double bestCost = 1e30;
-            for (double kf : { 0.6, 1.0, 1.6 })
+            for (double kf : { 0.7, 1.0, 1.4 })
                 for (double rpk : { 0.5, 2.0 })
                 {
-                    double p0[4] = { std::log (f0est * kf), std::log (rp0 * rpk), 0.0, -6.0 };
+                    double p0[4] = { std::log (f0est * kf), std::log (rp0 * rpk), 0.0, -8.0 };
                     double m = 0; for (auto i : idx) m += md[i] - model (p0, fq[i]); p0[2] = m / (double) idx.size();
                     const double steps[4] = { 0.3, 0.6, 3.0, 3.0 };
                     double out[4]; const double c = nelderMead<4> (cost, p0, steps, out, 900);

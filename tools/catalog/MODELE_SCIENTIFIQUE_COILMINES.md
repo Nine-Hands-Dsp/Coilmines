@@ -89,7 +89,16 @@ d'octave) donne un spectre robuste. On y ajuste la résonance LC, les pertes R_p
 confiance compare les ajustements faits sur les attaques paires et impaires.
 Vérification sur jeu simulé (cordes pincées, positions d'attaque variables, accords) passé dans quatre micros connus
 (pics de 1,7 à 4,5 kHz, du humbucker chargé au simple bobinage) : réponse retrouvée à 1,6 dB près au pire, pic à ±14 %.
-Minimum utile : DCR de chaque micro au multimètre et valeur des potards. Les profils sont enregistrés par guitare
+v1.3 : essai sur une vraie DI de la Spira (93 s, 107 attaques). L'attaque réelle au médiator descend vers -9 à -11 dB/oct
+(et non -6 : relâchement progressif du médiator), et la DI est bien plus sombre que tout humbucker de 12 kΩ chargé par
+500 k / 1 M / 3 m (aucune bosse, chute dès 1 kHz) : soit la charge réelle est plus lourde (entrée non Hi-Z, tonalité),
+soit le micro est très inductif. Le jeu seul ne peut pas séparer le micro de l'attaque (inconnue) : sur jeu simulé avec un
+médiator réaliste, la réponse n'est retrouvée qu'à 2 à 4 dB près. D'où le profil EARBUD : une oreillette filaire posée
+sur le micro rayonne un champ (bobine du haut-parleur, courant quasi constant) que le micro capte comme une corde ;
+balayage sinus exponentiel 20 Hz - 20 kHz, déconvolution, division par f, ajustement de L, C et R_p : vérifié par
+simulation (6,11 H pour 6,1 H, 424 pF pour 425 pF, 381 kΩ pour 380 kΩ).
+Aucune mesure au multimètre n'est demandée (DCR 12 kΩ et charge 500 k / 1 M / 3 m par défaut ; le profil absorbe
+leurs écarts). Les profils sont enregistrés par guitare
 (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`).
 
 ## 6. Fichiers

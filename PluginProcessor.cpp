@@ -160,8 +160,10 @@ void CoilminesProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     sr = sampleRate; maxBlock = jmax (16, samplesPerBlock);
     conv.prepare ({ sampleRate, (uint32) maxBlock, 1 });
     dryBuf.setSize (1, maxBlock * 2, false, true, true);
-    if (calState.load() == calListening) calState = calIdle;
+    if (calState.load() == calListening || calState.load() == calSweeping) calState = calIdle;
     profiler.prepare (sampleRate);
+    sweepLen = sweepSpec.totalSamples (sr);
+    sweepRec.assign ((size_t) sweepLen, 0.0f);
     for (auto& r : ramps) { r.active = false; r.left = 0; }
     dcX = dcY = 0;
     modelKey.clear();
@@ -319,6 +321,39 @@ void CoilminesProcessor::timerCallback()
         analyser = std::make_unique<Job> (*this);
         analyser->startThread();
     }
+    // EARBUD : balayage termine (thread audio) -> ajustement sur un fil a part
+    if (calState.load() == calAnalysing && analyser == nullptr && sweepDone.exchange (false))
+    {
+        struct SweepJob : public Thread
+        {
+            SweepJob (CoilminesProcessor& o) : Thread ("Coilmines earbud"), owner (o) {}
+            void run() override
+            {
+                const auto c = owner.calibration();
+                const int p = owner.profPos;
+                const double rdc = (p == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
+                auto g = owner.guitarSetup();
+                const auto m = coil::SweepAnalyser::analyse (owner.sweepRec, owner.sweepSpec, owner.sr, rdc, g);
+                coil::ProfileResult r;
+                r.mode = modeEarbud; r.message = m.message;
+                r.L = m.L; r.C = m.C; r.Rp = m.Rp; r.fitDb = m.fitDb; r.ceilHz = 20000.0; r.stability = 0;   // m.C : capacite propre + cable
+                r.freqs = m.freqs; r.measuredDb = m.measuredDb; r.fittedDb = m.fittedDb;
+                if (m.L > 0)
+                {
+                    coil::PassiveCoil k { rdc, m.L, m.C, m.Rp }; coil::GuitarSetup g0 = g; g0.cableC = 0;
+                    double best = -1e9; for (double f = 300; f < 15000; f *= 1.01) { const double d = std::abs (coil::passiveH (&k, 1, g0, f)); if (d > best) { best = d; r.peakHz = f; } }
+                }
+                r.confidence = m.ok ? ((m.fitDb < 1.0 && m.snrDb > 30.0) ? 2 : 1) : 0;
+                r.ok = m.ok;
+                if (r.ok) r.message = "PROFILED";
+                { const ScopedLock sl (owner.calLock); owner.profResult = r; }
+                owner.calState = r.ok ? calDone : calFailed;
+            }
+            CoilminesProcessor& owner;
+        };
+        analyser = std::make_unique<SweepJob> (*this);
+        analyser->startThread();
+    }
     if (analyser != nullptr && ! analyser->isThreadRunning()) analyser.reset();
 }
 
@@ -468,6 +503,14 @@ void CoilminesProcessor::startProfile (int position, int mode)
 {
     if (calState.load() == calAnalysing) return;
     profPos = jlimit (0, 1, position);
+    if (mode == modeEarbud)
+    {
+        if ((int) sweepRec.size() != sweepLen) sweepRec.assign ((size_t) jmax (1, sweepLen), 0.0f);
+        std::fill (sweepRec.begin(), sweepRec.end(), 0.0f);
+        sweepProgress = 0.0f; sweepIdx = 0; sweepDone = false;
+        calState = calSweeping;
+        return;
+    }
     profiler.start (mode);
     calState = calListening;
 }
@@ -475,7 +518,7 @@ void CoilminesProcessor::startProfile (int position, int mode)
 void CoilminesProcessor::cancelProfile()
 {
     profiler.cancel();
-    if (calState.load() != calAnalysing) calState = calIdle;
+    if (calState.load() != calAnalysing) calState = calIdle;      // un balayage en cours s'arrete aussi (thread audio)
 }
 
 void CoilminesProcessor::acceptProfile()
@@ -594,6 +637,24 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
 
     // ---- profil : l'entree (DI de la guitare) est copiee pour l'analyse ; le son passe normalement
     profiler.push (x, n);
+
+    // ---- EARBUD : le plugin joue le balayage sur sa sortie (oreillette posee sur le micro) et enregistre son entree
+    if (calState.load (std::memory_order_acquire) == calSweeping)
+    {
+        int idx = sweepIdx.load();
+        for (int i = 0; i < n; ++i, ++idx)
+        {
+            if (idx < sweepLen) sweepRec[(size_t) idx] = x[i];
+            const float sv = idx < sweepLen ? coil::sweepSample (sweepSpec, sr, idx) : 0.0f;
+            for (int ch = 0; ch < nCh; ++ch) buffer.setSample (ch, i, sv);
+        }
+        sweepIdx = idx;
+        sweepProgress = (float) jmin (1.0, (double) idx / jmax (1, sweepLen));
+        if (idx >= sweepLen) { sweepDone = true; calState = calAnalysing; }
+        outLevel.store (0.0f);
+        sampleClock += n;
+        return;
+    }
 
     // ---- traitement : aimant (legere non-linearite paire), convolution du modele, protection des crêtes
     const bool active = raw[rFs]->load() > 0.5f;
