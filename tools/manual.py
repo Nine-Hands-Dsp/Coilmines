@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -48,7 +48,8 @@ for n, x, y in marks:
 ann.save(os.path.join(TMP, "annotated.png"))
 def crop_u(im, box): kk = im.height / 900.0; return im.crop(tuple(int(v * kk) for v in box))
 SCR = (288, 138, 887, 532)
-crop_u(shot("capture_cal_guitar.png"), SCR).save(os.path.join(TMP, "cal_guitar.png"))
+crop_u(shot("capture_cal_earbud.png"), SCR).save(os.path.join(TMP, "cal_earbud.png"))
+crop_u(shot("capture_cal_sweep.png"), SCR).save(os.path.join(TMP, "cal_sweep.png"))
 crop_u(shot("capture_cal_profile.png"), SCR).save(os.path.join(TMP, "cal_profile.png"))
 crop_u(shot("capture_cal_listening.png"), SCR).save(os.path.join(TMP, "cal_listening.png"))
 crop_u(shot("capture_cal_result.png"), SCR).save(os.path.join(TMP, "cal_result.png"))
@@ -178,22 +179,14 @@ def story():
                  ("PEAK PROTECT", "Levier en haut : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
         f.append(P(h, "h2")); f.append(P(x))
     f.append(P("7. Calibrage (touche CAL)", "h1"))
-    f.append(P("La touche <b>CAL</b> ouvre le calibrage dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Le calibrage décrit <b>votre</b> guitare et s'enregistre sous son nom."))
+    f.append(P("La touche <b>CAL</b> ouvre le profil du micro dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
     f.append(P("Guitares enregistrées", "h2"))
-    f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save as new guitar</b> (enregistrer le calibrage actuel sous un nouveau nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque réglage de l'onglet GUITAR et chaque profil gardé (KEEP) sont enregistrés aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
-    f.append(P("Onglet 1 · GUITAR", "h2"))
-    f.append(Table([[[P("Valeurs à entrer avec les flèches ou la molette :")] + bullets([
-                       "<b>BRIDGE / NECK PICKUP DCR</b> : résistance de chaque micro au multimètre, mesurée au jack de la guitare, micro sélectionné, volume et tonalité à fond (pas de 0,05 kΩ).",
-                       "<b>VOLUME / TONE POTS</b> : 250, 300, 500 kΩ ou 1 MΩ.",
-                       "<b>INPUT IMPEDANCE</b> : entrée instrument de la carte son (SSL 18 : 1 MΩ).",
-                       "<b>CABLE LENGTH</b> : longueur du câble guitare (environ 100 pF par mètre)."], "tip") + [
-                       P("Sans profil, l'inductance est estimée à partir de la DCR (loi tirée de 11 humbuckers mesurés) : la ligne affiche <i>L … H EST.</i>. Après un profil, elle affiche la valeur trouvée en vert. Changer la DCR d'un micro annule son profil.")],
-                      img("cal_guitar.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
-    f.append(P("Onglet 2 · PROFILE", "h2"))
+    f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save as new guitar</b> (enregistrer le calibrage actuel sous un nouveau nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque profil gardé (KEEP) est enregistré aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
+    f.append(P("Profil par le jeu : QUICK, STANDARD, EXPERT", "h2"))
     f.append(Table([[[P("Coilmines <b>écoute la guitare qui entre</b> et en déduit votre micro, sans matériel en plus. Choisissez le micro (<b>NECK</b> ou <b>BRIDGE</b>), sélectionnez le même sur la guitare, volume à fond, puis un mode :")] + bullets([
-                       "<b>QUICK</b> (environ 25 s) : jouez comme d'habitude, riffs, notes et accords. Estimation rapide, confiance au mieux moyenne.",
-                       "<b>STANDARD</b> (environ 1 min) : notes seules sur toutes les cordes (14), puis accords (6).",
-                       "<b>EXPERT</b> (environ 2 min) : cordes à vide (7), une note par corde vers les cases 5 à 7 (7), une note par corde à la case 12 et au-dessus (7), puis accords en bas, au milieu et en haut du manche (8)."], "tip") + [
+                       "<b>QUICK</b> (environ 30 s) : jouez comme d'habitude, riffs, notes et accords. Estimation rapide, confiance au mieux moyenne.",
+                       "<b>STANDARD</b> (environ 90 s) : notes seules sur toutes les cordes et tout le manche (21), puis accords (10).",
+                       "<b>EXPERT</b> (environ 3 min) : chaque corde à vide deux fois (14), deux notes par corde vers les cases 5 à 7 (14), deux notes par corde à la case 12 et au-dessus (14), puis accords en bas, au milieu et en haut du manche (12)."], "tip") + [
                        P("Chaque mode commence par 2,5 s de <b>SILENCE</b> : étouffez les cordes avec la main, Coilmines mesure le souffle de votre chaîne. <b>START</b> lance l'écoute ; le son passe normalement pendant ce temps.")],
                       img("cal_profile.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(Table([[[P("Pendant l'écoute, l'écran affiche l'étape, la consigne, le nombre de notes ou d'accords reconnus et la suite des étapes. Coilmines passe seul à l'étape suivante quand il a assez de notes ; <b>NEXT STEP</b> (ou <b>FINISH</b>) passe tout de suite, <b>CANCEL</b> arrête. Un voyant vert indique que la guitare est entendue ; s'il passe au rouge, montez le gain de la carte son."),
@@ -203,7 +196,15 @@ def story():
                        P("La zone <b>NOISE</b> marque où la DI n'a plus que du souffle : Coilmines n'y remonte plus jamais le son, même vers un micro plus brillant. <b>CONFIDENCE</b> (LOW, MEDIUM, HIGH) compare deux profils faits chacun sur la moitié des attaques : plus ils concordent, plus le résultat est sûr."),
                        P("<b>KEEP</b> adopte le profil : le badge de l'écran passe à <b>PROFILED</b> et la correction part de votre vrai micro. <b>RETRY</b> recommence.")],
                       img("cal_result.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
-    f.append(P("Vérifié sur un jeu simulé passé dans quatre micros connus (pics de 1,7 à 4,5 kHz, du gros humbucker au simple bobinage) : la réponse du micro est retrouvée à 1,6 dB près au pire, le pic à ±14 %, dans les trois modes.", "small"))
+    f.append(P("Limite du profil par le jeu : il doit séparer ce qui vient du micro de ce qui vient de l'attaque (médiator, doigts), qu'il ne connaît pas. Sur un jeu simulé avec un médiator réaliste, passé dans quatre micros connus, la réponse est retrouvée à 2 à 4 dB près selon le mode. Pour un profil exact, utilisez <b>EARBUD</b>. Si le résultat affiche <b>VERY DARK DI</b>, la DI est plus sombre que tout micro de ce type : vérifiez que la guitare est branchée sur une entrée instrument (Hi-Z), tonalité à fond.", "small"))
+    f.append(P("Profil EARBUD : le plus précis", "h2"))
+    f.append(Table([[[P("Une <b>oreillette filaire</b> (écouteur) posée sur le micro sert d'émetteur : la bobine de son haut-parleur rayonne un champ magnétique que le micro capte exactement comme une corde. Coilmines y joue un balayage de 20 Hz à 20 kHz et mesure directement la réponse de votre micro, dans votre guitare, avec vos potards, votre câble et votre carte son.")] + bullets([
+                       "Branchez l'oreillette sur la sortie casque de la carte son (la sortie qui reçoit la piste de la guitare).",
+                       "Posez-la à plat sur le micro choisi, cordes étouffées avec un chiffon ; sélectionnez ce micro sur la guitare, volume et tonalité à fond.",
+                       "Choisissez <b>EARBUD</b> puis <b>START</b> : 8 s de balayage, le son de la guitare est coupé pendant la mesure (l'oreillette n'est pas dans vos oreilles).",
+                       "L'écran montre la mesure (points) et le modèle ajusté (trait) ; <b>KEEP</b> garde le profil."], "tip"),
+                      img("cal_earbud.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
+    f.append(P("Vérifié par simulation : sur un micro de 6,1 H, 425 pF et 380 kΩ de pertes, le balayage retrouve 6,11 H, 424 pF et 381 kΩ.", "small"))
     f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
     f += bullets(["<b>BYPASS</b> : clic sur le footswitch (fondu de 20 ms). <b>A / B</b> : clic sur l'autre footswitch. L'anneau cuivré dans la gorge s'allume (BYPASS : effet actif ; A / B : jeu B) ; son halo se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un inverseur, une touche ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
@@ -237,7 +238,7 @@ def story():
     f.append(table(rows, [27 * mm, 40 * mm, 16 * mm, 12 * mm, 15 * mm, 14 * mm, 17 * mm, W - 141 * mm], small=True))
     f.append(P("11. Conseils d'utilisation", "h1"))
     f += bullets(["Coilmines doit voir la DI brute : en premier sur la piste, avant tout effet.",
-                  "Calibrez au moins la DCR de vos micros : c'est elle qui décide de l'inductance estimée, donc de la justesse de la correction.",
+                  "Faites le profil de vos micros, idéalement en EARBUD : c'est lui qui décide de la justesse de toute la correction.",
                   "Pour jouer, laissez MATCH LEVEL en bas : l'écart de sortie fait partie du caractère du micro. Pour comparer les timbres seuls, mettez-le en haut. Entre deux humbuckers, la différence se joue surtout entre 2 et 5 kHz : comparez-les avec un son peu saturé.",
                   "Le passage d'un humbucker à un simple bobinage est plafonné : un vrai simple bobinage reste un peu plus brillant que sa simulation sur la DI d'un humbucker.",
                   "Sur une 7 cordes accordée très bas, les humbuckers céramique (Nazgul, Aftermath, D Activator) gardent le grave serré ; essayez BODY en négatif pour encore plus de netteté."], "tip")
@@ -245,7 +246,7 @@ def story():
             ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
             ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
             ["Micros", "57 micros cibles + le micro d'origine ; 14 presets d'usine"],
-            ["Calibrage", "DCR, potards, entrée, câble ; profil par écoute du jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes du micro, plafond de bruit ; guitares enregistrées par nom"],
+            ["Profil", "par le jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes, plafond de bruit ; EARBUD : balayage 20 Hz – 20 kHz par une oreillette posée sur le micro ; guitares enregistrées par nom ; aucune mesure au multimètre"],
             ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-14"],
             ["Fenêtre", "60 % (taille minimale) / 75 % / 100 %, jusqu'à 150 % ; Glow 25 à 100 % ; anti-gel v2 sous Windows"]]
     f.append(KeepTogether([P("12. Caractéristiques techniques", "h1"), table(tech, [26 * mm, W - 26 * mm], header=False, small=True)]))

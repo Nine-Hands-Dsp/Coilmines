@@ -125,9 +125,12 @@ public:
     juce::String guitarName() const { return calibration().name; }
 
     // ---------------- profil de guitare (touche CAL) ----------------
-    enum CalState { calIdle, calListening, calAnalysing, calDone, calFailed };
+    enum CalState { calIdle, calListening, calAnalysing, calDone, calFailed, calSweeping };
+    static constexpr int modeEarbud = 3;                     // mode 3 : balayage par une oreillette posee sur le micro
     std::atomic<int> calState { calIdle };
-    void startProfile (int position, int mode);              // position : 0 manche, 1 chevalet ; mode : 0 QUICK, 1 STANDARD, 2 EXPERT
+    void startProfile (int position, int mode);              // position : 0 manche, 1 chevalet ; mode : 0 QUICK, 1 STANDARD, 2 EXPERT, 3 EARBUD
+    std::atomic<float> sweepProgress { 0.0f };
+    coil::SweepSpec sweepSpec;
     void nextProfileStep() { profiler.nextStep(); }
     void cancelProfile();
     void acceptProfile();                                    // garde le profil comme micro d'origine
@@ -174,6 +177,8 @@ private:
     Calibration cal; int calRevision = 0;
     coil::ProfileResult profResult;
     int profPos = 1;
+    std::vector<float> sweepRec; std::atomic<int> sweepIdx { 0 }; int sweepLen = 0;
+    std::atomic<bool> sweepDone { false };
     std::unique_ptr<juce::Thread> analyser;
 
     std::atomic<float>* raw[24] {};

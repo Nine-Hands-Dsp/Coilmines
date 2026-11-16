@@ -43,18 +43,20 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 **Guitares enregistrées** : en haut du calibrage, clic sur le nom de la guitare (ou clic droit > Guitar) : choisir une guitare, l'enregistrer sous un nouveau nom, la renommer, en créer une nouvelle ou la supprimer. Le calibrage et le profil sont enregistrés dans la guitare active (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`), et le projet recharge sa guitare à l'ouverture.
 
-**Onglet 1 · GUITAR** : valeurs mesurées au multimètre.
-- résistance (DCR) du micro chevalet et du micro manche, mesurée au jack de la guitare, volume et tonalité à fond ;
-- valeur des potards, impédance d'entrée de la carte son (l'interface audio : 1 MΩ), longueur du câble.
+**Profil** (aucune mesure au multimètre, tout passe par l'audio). Deux façons :
 
-**Onglet 2 · PROFILE** : Coilmines écoute la guitare qui entre (aucun matériel en plus) et en déduit le micro d'origine.
+**Par le jeu** : Coilmines écoute la guitare qui entre et en déduit le micro d'origine.
 - Choisir NECK ou BRIDGE, sélectionner le même micro sur la guitare (volume à fond), puis un mode :
-  - **QUICK** (environ 20 s) : jeu libre ; estimation rapide.
-  - **STANDARD** (environ 1 min) : notes seules sur toutes les cordes, puis accords.
-  - **EXPERT** (environ 2 min) : cordes à vide, milieu du manche, haut du manche, puis accords.
+  - **QUICK** (environ 30 s) : jeu libre ; estimation rapide.
+  - **STANDARD** (environ 90 s) : 21 notes seules sur tout le manche, puis 10 accords.
+  - **EXPERT** (environ 3 min) : cordes à vide deux fois, milieu du manche, haut du manche, puis accords.
 - START : 2,5 s de silence (cordes étouffées, mesure du souffle), puis l'écran guide étape par étape et compte les notes reconnues ; le son passe normalement.
 - Analyse : pour chaque attaque (la corde y a encore tous ses aigus), souffle retiré et niveau ramené à 0 dB vers 1 kHz ; médiane de toutes les attaques bande par bande ; puis ajustement de la résonance et des pertes du micro. La confiance compare deux profils faits chacun sur la moitié des attaques. L'écran montre la réponse déduite du jeu et le modèle, le pic, la confiance et la zone de bruit (au-dessus, Coilmines ne remonte jamais le son).
-- **KEEP** adopte le profil : le badge de l'écran passe de ESTIMATED à PROFILED.
+- Limite : le jeu mélange le micro et l'attaque (médiator, doigts), inconnue ; précision de 2 à 4 dB sur jeu simulé. « VERY DARK DI » signale une DI plus sombre que tout micro de ce type (entrée non Hi-Z, tonalité baissée ?).
+
+**EARBUD** (le plus précis, 10 s) : une oreillette filaire branchée sur la sortie casque de la carte son, posée à plat sur le micro, cordes étouffées. La bobine de son haut-parleur rayonne un champ que le micro capte comme une corde ; Coilmines joue un balayage 20 Hz – 20 kHz et mesure la vraie réponse du micro dans la guitare (potards, câble, carte son compris).
+
+**KEEP** adopte le profil : le badge de l'écran passe de ESTIMATED à PROFILED.
 
 ## Modèle
 
@@ -74,6 +76,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.3.0** : plus aucune mesure au multimètre (onglet GUITAR retiré) ; nouveau profil EARBUD par balayage dans une oreillette posée sur le micro ; profil par le jeu plus long et recalé sur une vraie DI (pente d'attaque réelle, bornes physiques, alerte « VERY DARK DI »).
 - **1.2.0** : guitares enregistrées et nommées (calibrage et profil) ; profil revu (silence mesuré, médiane des attaques, confiance par demi-jeux) ; moteur revu : pertes des micros selon leur construction, ouverture réelle du humbucker, correction plafonnée à +18 dB au lieu de +12 dB (l'écart humbucker / simple bobinage n'est plus écrasé).
 - **1.1.0** : la touche CAL fait le profil du micro en écoutant la guitare (QUICK, STANDARD, EXPERT) à la place du balayage ; plus de remontée du souffle au-dessus de la zone de bruit ; MATCH LEVEL coupé dans les presets d'usine (l'écart de sortie entre micros s'entend).
 - **1.0.0** : première version. 58 micros, positions NECK / BOTH / BRIDGE, jeux A / B, calibrage par multimètre et par balayage.

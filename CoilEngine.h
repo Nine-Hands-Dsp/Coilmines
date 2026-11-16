@@ -262,4 +262,117 @@ inline double nelderMead (F&& f, const double* start, const double* steps, doubl
     return val[b];
 }
 
+//==============================================================================
+// PROFIL « EARBUD » : BALAYAGE PAR UNE OREILLETTE
+// Une oreillette filaire, branchee sur la sortie casque de la carte son, est posee a plat sur le micro. Le plugin
+// joue un balayage sinus exponentiel ; la bobine du haut-parleur de l'oreillette rayonne un champ magnetique que le
+// micro capte comme une corde : tension = jw * I * H_micro(f), le courant I etant plat (impedance quasi resistive).
+// On enregistre l'entree, on deconvolue, on divise par f, puis on ajuste L, C (propre + charge) et R_p.
+//==============================================================================
+struct SweepSpec
+{
+    double f1 = 20.0, f2 = 20000.0, seconds = 6.0, preSilence = 0.5, tail = 1.5, levelDb = -10.0;
+    int totalSamples (double sr) const { return (int) std::ceil ((preSilence + seconds + tail) * sr); }
+};
+
+inline float sweepSample (const SweepSpec& s, double sr, int n)
+{
+    const double t = (double) n / sr - s.preSilence;
+    if (t < 0 || t >= s.seconds) return 0.0f;
+    const double Lk = s.seconds / std::log (s.f2 / s.f1);
+    const double ph = twoPi * s.f1 * Lk * (std::exp (t / Lk) - 1.0);
+    double env = 1.0;                                                    // rampes de 20 ms
+    if (t < 0.02) env = t / 0.02; else if (s.seconds - t < 0.02) env = (s.seconds - t) / 0.02;
+    return (float) (std::pow (10.0, s.levelDb / 20.0) * env * std::sin (ph));
+}
+
+struct CalResult
+{
+    bool ok = false; juce::String message;
+    double L = 0, C = 0, Rp = 0, fitDb = 0, snrDb = 0;
+    std::vector<double> freqs, measuredDb, fittedDb;      // pour l'affichage (normalises a 0 dB a 200 Hz)
+};
+
+class SweepAnalyser
+{
+public:
+    // rec : enregistrement de l'entree (meme longueur que le balayage complet)
+    static CalResult analyse (const std::vector<float>& rec, const SweepSpec& s, double sr, double Rdc, const GuitarSetup& g)
+    {
+        CalResult res;
+        const int total = (int) rec.size();
+        const int pre = (int) (s.preSilence * sr);
+        // rapport signal / bruit : silence initial contre balayage
+        double noise = 1e-20, sig = 1e-20;
+        for (int i = (int) (0.05 * sr); i < pre - (int) (0.05 * sr); ++i) noise += (double) rec[(size_t) i] * rec[(size_t) i];
+        noise /= std::max (1, pre - (int) (0.1 * sr));
+        for (int i = pre; i < pre + (int) (s.seconds * sr) && i < total; ++i) sig += (double) rec[(size_t) i] * rec[(size_t) i];
+        sig /= std::max (1.0, s.seconds * sr);
+        res.snrDb = 10.0 * std::log10 (sig / noise);
+        if (sig < 1.0e-10) { res.message = "NO SIGNAL : CHECK THE EARBUD AND THE HEADPHONE OUTPUT"; return res; }
+        if (res.snrDb < 20.0) { res.message = "SIGNAL TOO WEAK (" + juce::String (res.snrDb, 0) + " dB)"; return res; }
+
+        // spectres : H = REC / SWEEP (division reguliere), puis lissage 1/12 d'octave sur une grille logarithmique
+        int order = 1; while ((1 << order) < total * 2) ++order;
+        const int N = 1 << order;
+        juce::dsp::FFT fft (order);
+        std::vector<juce::dsp::Complex<float>> x ((size_t) N), X ((size_t) N), y ((size_t) N), Y ((size_t) N);
+        for (int i = 0; i < total; ++i) { x[(size_t) i] = { sweepSample (s, sr, i), 0.0f }; y[(size_t) i] = { rec[(size_t) i], 0.0f }; }
+        fft.perform (x.data(), X.data(), false);
+        fft.perform (y.data(), Y.data(), false);
+        double maxX = 0; for (int k = 0; k < N / 2; ++k) maxX = std::max (maxX, (double) std::norm (X[(size_t) k]));
+        auto magAt = [&] (double f0)
+        {
+            const double lo = f0 * std::pow (2.0, -1.0 / 24.0), hi = f0 * std::pow (2.0, 1.0 / 24.0);
+            const int k0 = std::max (1, (int) std::floor (lo * N / sr)), k1 = std::min (N / 2 - 1, (int) std::ceil (hi * N / sr));
+            double num = 0, den = 0;
+            for (int k = k0; k <= k1; ++k) { num += std::norm (Y[(size_t) k]); den += std::norm (X[(size_t) k]) + 1e-6 * maxX; }
+            return std::sqrt (num / std::max (1e-30, den));
+        };
+        const int nf = 120;
+        for (int i = 0; i < nf; ++i)
+        {
+            const double f = 40.0 * std::pow (16000.0 / 40.0, (double) i / (nf - 1));
+            if (f > sr * 0.45) break;
+            res.freqs.push_back (f);
+            res.measuredDb.push_back (20.0 * std::log10 (std::max (1e-12, magAt (f) / f)));      // / f : derivee du champ
+        }
+
+        // ajustement : L, C (propre + cable), R_p et un gain libre ; moindres carres en dB (Nelder-Mead en log)
+        auto model = [&] (const double* p, double f)
+        {
+            PassiveCoil c { Rdc, std::exp (p[0]), std::exp (p[1]), std::exp (p[2]) };
+            GuitarSetup gg = g; gg.cableC = 0;                    // C ajustee = C propre + cable
+            return 20.0 * std::log10 (std::abs (passiveH (&c, 1, gg, f))) + p[3];
+        };
+        auto cost = [&] (const double* p)
+        {
+            double e = 0;
+            for (size_t i = 0; i < res.freqs.size(); ++i) { const double d = model (p, res.freqs[i]) - res.measuredDb[i]; e += d * d; }
+            // garde-fous physiques
+            if (p[0] < std::log (0.5) || p[0] > std::log (30.0)) e += 1e6;
+            if (p[1] < std::log (50e-12) || p[1] > std::log (3000e-12)) e += 1e6;
+            if (p[2] < std::log (20e3) || p[2] > std::log (20e6)) e += 1e6;
+            return e / (double) std::max<size_t> (1, res.freqs.size());
+        };
+        double best[4] = { 0, 0, 0, 0 }, bestCost = 1e30;
+        for (double L0 : { 2.5, 5.0, 9.0 })
+            for (double C0 : { 250e-12, 500e-12 })
+            {
+                double p0[4] = { std::log (L0), std::log (C0), std::log (400e3), 0.0 };
+                p0[3] = res.measuredDb[res.freqs.size() / 4] - model (p0, res.freqs[res.freqs.size() / 4]) + p0[3];
+                const double steps[4] = { 0.25, 0.3, 0.5, 1.0 };
+                double out[4]; const double c = nelderMead<4> (cost, p0, steps, out, 600);
+                if (c < bestCost) { bestCost = c; std::copy (out, out + 4, best); }
+            }
+        res.L = std::exp (best[0]); res.C = std::exp (best[1]); res.Rp = std::exp (best[2]);
+        res.fitDb = std::sqrt (bestCost);
+        const double ref = res.measuredDb.empty() ? 0.0 : res.measuredDb[(size_t) std::min<size_t> (res.freqs.size() - 1, 40)];
+        for (size_t i = 0; i < res.freqs.size(); ++i) { res.fittedDb.push_back (model (best, res.freqs[i]) - ref); res.measuredDb[i] -= ref; }
+        res.ok = res.fitDb < 3.0;
+        res.message = res.ok ? juce::String ("MEASURED") : juce::String ("FIT TOO POOR : MOVE THE EARBUD AND RETRY");
+        return res;
+    }
+};
+
 } // namespace coil
