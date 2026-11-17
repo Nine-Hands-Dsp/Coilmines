@@ -139,6 +139,30 @@ struct Shape
 //------------------------------------------------------------------------------
 inline double softLimitDb (double g, double lim) { return g > 0 ? lim * std::tanh (g / lim) : g; }
 
+// Brillance des simples bobinages (v1.6, choix de voicing) : le cristal d'une Strat, d'une Tele ou d'un P-90 tient aussi
+// a ce que le modele electrique ne porte pas (aimant alnico sans acier, attaque plus franche, compression moindre).
+// On l'ajoute en cloche de presence, propre au type de micro : Strat +4 dB a 5,5 kHz, Tele chevalet +3,5 dB a 4,5 kHz,
+// Tele manche +3 dB a 5,5 kHz, P-90 +1,5 dB a 4 kHz. La difference cible - source est appliquee.
+inline double sparkleDb (const Slot& s, double f)
+{
+    double acc = 0; int n = 0;
+    for (int i = 0; i < s.n; ++i)
+    {
+        if (s.defs[i] == nullptr) continue;
+        const juce::String t (s.defs[i]->type);
+        double g = 0, fc = 5000;
+        if (t == "SC") { g = 4.0; fc = 5500; } else if (t == "TB") { g = 3.5; fc = 4500; } else if (t == "TN") { g = 3.0; fc = 5500; } else if (t == "P90") { g = 1.5; fc = 4000; }
+        if (g > 0) acc += 20.0 * std::log10 (std::abs (bell (fc, g, 0.6, f)));
+        ++n;
+    }
+    return n > 0 ? acc / n : 0.0;
+}
+inline bool hasSingleCoil (const Slot& s)
+{
+    for (int i = 0; i < s.n; ++i) if (s.defs[i] != nullptr) { const juce::String t (s.defs[i]->type); if (t == "SC" || t == "TB" || t == "TN" || t == "P90") return true; }
+    return false;
+}
+
 inline double correctionDb (const Slot& src, const Slot& dst, const GuitarSetup& g, double f)
 {
     f = std::clamp (f, 15.0, 20000.0);
@@ -146,9 +170,11 @@ inline double correctionDb (const Slot& src, const Slot& dst, const GuitarSetup&
     const double as = src.A (g, f), at = dst.A (g, f);
     const double apRatio = std::min (at / std::max (as, 1.0e-6), std::pow (10.0, 10.0 / 20.0));
     double db = 20.0 * std::log10 (std::max (1.0e-9, ht / std::max (hs, 1.0e-9) * apRatio));
+    db += sparkleDb (dst, f) - sparkleDb (src, f);
     // au-dessus du plafond mesure par le profil, on ne remonte plus rien (on remonterait le souffle)
     if (db > 0 && f > g.boostCeilHz) db *= std::clamp (1.0 - std::log2 (f / g.boostCeilHz), 0.0, 1.0);
-    return softLimitDb (db, 18.0);
+    // vers un simple bobinage, l'ecart d'aigus avec un humbucker est grand : plafond doux plus haut (+24 dB)
+    return softLimitDb (db, hasSingleCoil (dst) && ! hasSingleCoil (src) ? 24.0 : 18.0);
 }
 
 // niveau moyen pondere par un spectre de guitare type (pente -3 dB/oct sous 1 kHz, -9 dB/oct au-dessus)
