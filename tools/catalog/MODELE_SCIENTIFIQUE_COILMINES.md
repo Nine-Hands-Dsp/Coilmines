@@ -50,6 +50,10 @@ courants de Foucault dominent.
 **Charge de la Spira T-407** (à confirmer par la mesure) : potards 500k + 500k, entrée Hi-Z de la l'interface audio supposée
 1 MΩ → R_l ≈ 200 kΩ ; câble 3 m ≈ 300 pF.
 
+Brillance des simples bobinages (v1.6, choix de voicing assumé, hors modèle électrique) : bosse de présence par
+type de micro cible (Strat +4 dB à 5,5 kHz, Tele chevalet +3,5 dB à 4,5 kHz, Tele manche +3 dB à 5,5 kHz, P-90 +1,5 dB
+à 4 kHz, Q 0,6), et plafond doux porté à +24 dB vers un simple bobinage depuis un humbucker.
+
 ## 3. Ouverture (humbucker contre simple bobinage)
 
 La vitesse de l'onde est constante sur une corde, quelle que soit la case : v = 2 · diapason · f_corde_à_vide.

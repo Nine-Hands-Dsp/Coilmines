@@ -76,6 +76,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.6.0** : plus de brillance pour les simples bobinages (bosse de présence par type : Strat, Tele, P-90 ; plafond de correction porté à +24 dB vers un simple bobinage).
 - **1.5.0** : ouverture sur le preset Default, sans micro cible (la guitare passe brute) ; choix « None (source) » pour chaque emplacement.
 - **1.4.0** : MORPH jusqu'à 200 % pour intensifier le caractère du micro cible ; Save / Save as dans le menu des guitares, bouton SAVE AS et KEEP AS.
 - **1.3.0** : plus aucune mesure au multimètre (onglet GUITAR retiré) ; nouveau profil EARBUD par balayage dans une oreillette posée sur le micro ; profil par le jeu plus long et recalé sur une vraie DI (pente d'attaque réelle, bornes physiques, alerte « VERY DARK DI »).

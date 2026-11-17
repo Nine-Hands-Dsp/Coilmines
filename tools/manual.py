@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -159,7 +159,8 @@ def story():
     f.append(P("4. Le principe", "h1"))
     f.append(P("Un micro passif est une bobine : une résistance (DCR), une inductance (L) qui fixe surtout la hauteur de sa résonance, une petite capacité propre, et des <b>pertes dans le métal</b> (capot, plaque, pôles) qui arrondissent cette résonance. Il est chargé par les potards, l'entrée de la carte son et le câble. Le tout forme un filtre qui donne au micro son caractère : bosse de présence, chute des aigus."))
     f.append(P("Coilmines calcule ce filtre pour le micro d'origine et pour le micro cible, dans <b>votre</b> guitare (mêmes potards, même câble, même entrée), retire le premier et applique le second. Il ajoute l'<b>ouverture</b> du micro : un humbucker additionne deux rangées de pôles espacées d'environ 18 mm, ce qui creuse les aigus d'une façon qui dépend de la corde (vers 1,9 kHz sur la corde grave en Drop G♯, vers 11,6 kHz sur la plus aiguë). Un simple bobinage ou un P-90 n'a pas ce creux : c'est une grande partie de leur brillance."))
-    f += bullets(["Le gain de correction est plafonné en douceur à +18 dB ; avec un profil, rien n'est remonté au-dessus de la fréquence où la DI n'a plus que du souffle.",
+    f += bullets(["<b>Brillance des simples bobinages</b> : le cristal d'une Strat, d'une Tele ou d'un P-90 tient aussi à ce que le circuit électrique ne décrit pas (aimant alnico sans acier, attaque plus franche). Coilmines l'ajoute en bosse de présence propre au type de micro : Strat +4 dB vers 5,5 kHz, Tele chevalet +3,5 dB vers 4,5 kHz, Tele manche +3 dB vers 5,5 kHz, P-90 +1,5 dB vers 4 kHz.",
+                  "Le gain de correction est plafonné en douceur à +18 dB (+24 dB vers un simple bobinage) ; avec un profil, rien n'est remonté au-dessus de la fréquence où la DI n'a plus que du souffle.",
                   "Les micros actifs (EMG, Fishman) ont leur préampli : leur réponse ne dépend plus de la charge ; elle suit la fréquence de résonance publiée.",
                   "<b>Position BOTH</b> : les deux micros d'origine en parallèle sont remplacés par les deux micros cibles en parallèle, comme le fait le sélecteur.",
                   "Ce que le modèle ne change pas : la place du micro sur la corde, le bois, et la traction de l'aimant sur la corde (MAGNET n'en donne qu'une couleur)."], "tip")
