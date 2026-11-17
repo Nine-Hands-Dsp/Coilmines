@@ -35,6 +35,21 @@ jobs:
           codesign --force --deep --sign - "Coilmines.vst3"
           codesign --verify --deep --strict "Coilmines.vst3"
           ditto -c -k --sequesterRsrc --keepParent "Coilmines.vst3" "$GITHUB_WORKSPACE/Coilmines-VST3-macOS.zip"
+      # Verification sur un vrai macOS : pluginval charge le VST3 comme un DAW (scan, etat, traitement, editeur)
+      - name: Validation pluginval (macOS)
+        continue-on-error: true
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --timeout-ms 120000 \
+            "build/Coilmines_artefacts/Release/VST3/Coilmines.vst3" 2>&1 | tee pluginval-macos.txt
+          exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pluginval-macos
+          path: pluginval-macos.txt
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Coilmines-VST3-macOS
