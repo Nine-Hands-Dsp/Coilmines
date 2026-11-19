@@ -273,7 +273,6 @@ void CoilminesEditor::buildPrint()
     addText ("PROTECT", 10.5f, peakToggle.x, peakToggle.y + 36, copper, 0.08f);
     addText ("VOICE", 13.5f, voiceX, voiceY[0] - 44, silk, 0.10f);
     addText ("FLUENCE", 9.5f, voiceX, voiceY[2] + 36, copper, 0.14f);
-    addText ("CALIBRATE", 9.5f, calKey.x, calKey.y + 34, copper, 0.14f);
     addText ("IN", 11, layout::vuIn.x, layout::vuIn.y + vuH * 0.5f + 16, silk, 0.08f);
     addText ("OUT", 11, layout::vuOut.x, layout::vuOut.y + vuH * 0.5f + 16, silk, 0.08f);
     for (int i = 0; i < 5; ++i)
@@ -356,6 +355,14 @@ void CoilminesEditor::drawScreen (Graphics& g)
         g.setColour (bc.withAlpha (0.8f)); g.drawRoundedRectangle ({ bx, top + 66, bw, 20 }, 10, 1.0f);
         drawText (g, d.sourceState, 9.5f, bx + bw * 0.5f, top + 76.5f, bc, 0.12f, 0);
     }
+    {   // bouton CALIBRATE (dans l'ecran, plus de touche sur la facade)
+        const auto r = calOpenRect();
+        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
+        g.drawEllipse (r.getX() + 12, r.getCentreY() - 4.5f, 9, 9, 1.4f);
+        g.fillEllipse (r.getX() + 14.8f, r.getCentreY() - 1.7f, 3.4f, 3.4f);
+        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, amber, 0.16f, 0);
+    }
     const auto a = graphArea();
     const bool setB = proc.plain ("setB") > 0.5f;
     {   // legende : jeu actif (trait plein) et l'autre jeu (pointilles)
@@ -413,7 +420,14 @@ void CoilminesEditor::drawCalibration (Graphics& g)
         g.setColour (amber.withAlpha (0.8f)); g.drawRoundedRectangle (sa.reduced (0.5f), sa.getHeight() * 0.5f, 1.0f);
         drawText (g, "SAVE AS", 9.5f, sa.getCentreX(), sa.getCentreY() + 0.5f, amber, 0.16f, 0);
     }
-    drawText (g, "PICKUP PROFILE", 11.0f, s.getRight() - 26, top + 28, amber, 0.16f, 2);
+    {   // CLOSE : retour a l'ecran principal (remplace la touche CAL de la facade)
+        const auto r = calCloseRect();
+        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
+        const float cx = r.getX() + 16, cy = r.getCentreY();
+        g.drawLine (cx - 3.5f, cy - 3.5f, cx + 3.5f, cy + 3.5f, 1.5f); g.drawLine (cx - 3.5f, cy + 3.5f, cx + 3.5f, cy - 3.5f, 1.5f);
+        drawText (g, "CLOSE", 9.5f, r.getCentreX() + 7, cy + 0.5f, amber, 0.16f, 0);
+    }
     g.setColour (dim2); g.drawLine (x0, top + 52, s.getRight() - 26, top + 52, 1.0f);
     const auto c = proc.calibration();
 
@@ -787,9 +801,6 @@ void CoilminesEditor::drawControls (Graphics& g)
         g.setOpacity (1.0f);
         drawText (g, String (i + 1), 15.0f, c.x + (sel ? 1.0f : 0.0f), c.y + (sel ? 1.2f : 0.0f), keyInk.withAlpha (vUsed ? 1.0f : 0.6f), 0.0f, 0);
     }
-    // touche CAL : allumee tant que le panneau de calibrage est ouvert
-    g.drawImage (calOpen ? calDn : calUp, centred (calKey, calSprW, calSprH));
-    drawText (g, "CAL", 13.0f, calKey.x + (calOpen ? 1.0f : 0.0f), calKey.y + (calOpen ? 1.2f : 0.0f), keyInk, 0.10f, 0);
 
     // VU-metres IN / OUT
     auto vu = [&] (Point<float> c, float lv)
@@ -823,7 +834,7 @@ void CoilminesEditor::paint (Graphics& g)
     g.setColour (copper.withAlpha (0.8f));
     g.strokePath (emblem, PathStrokeType (1.1f));
     drawControls (g);
-    if (calOpen) drawCalibration (g); else drawScreen (g);
+    if (calOpen) drawCalibration (g); else if (pickOpen) drawPicker (g); else drawScreen (g);
     drawPresetBar (g);
     drawFootRing (g, layout::fsAB, abLevel, pressedHit.kind == hFsAB);
     drawFootRing (g, layout::fsBypass, fsLevel, pressedHit.kind == hFsBypass);
@@ -970,10 +981,10 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
     using namespace layout;
     Hit h;
     if (presetRect.contains (u)) { h.kind = u.x < presetRect.getX() + 34 ? hPresetPrev : (u.x > presetRect.getRight() - 34 ? hPresetNext : hPresetName); return h; }
-    if (centred (calKey, calW + 8, calH + 10).contains (u)) { h.kind = hCal; return h; }
     if (calOpen && screen.contains (u))
     {
         const auto top = screen.getY();
+        if (calCloseRect().contains (u)) { h.kind = hCalClose; return h; }
         if (guitarPillRect().contains (u)) { h.kind = hCalGuitar; return h; }
         if (saveAsRect().contains (u)) { h.kind = hCalSaveAs; return h; }
         const float x0 = screen.getX() + 26;
@@ -1001,6 +1012,21 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
         }
         return h;
     }
+    if (pickOpen && screen.contains (u))
+    {
+        for (int i = 0; i < 2; ++i) if (pickRect (0, i).contains (u)) { h.kind = hPickSet; h.a = i; return h; }
+        for (int i = 0; i < 2; ++i) if (pickRect (1, i).contains (u)) { h.kind = hPickPos; h.a = i; return h; }
+        if (pickRect (2).contains (u)) { h.kind = hCalOpen; return h; }
+        if (pickRect (5).contains (u)) { h.kind = hPickCancel; return h; }
+        if (pickRect (6).contains (u)) { h.kind = hPickSelect; return h; }
+        const auto& gr = brandGroups();
+        for (int i = 0; i <= (int) gr.size(); ++i) if (pickRect (3, i).contains (u)) { h.kind = hPickBrand; h.a = i; return h; }
+        if (pickBrand < (int) gr.size())
+            for (int i = 0; i < pickVisibleRows(); ++i)
+                if (pickScroll + i < gr[(size_t) pickBrand].items.size() && pickRect (4, i).contains (u)) { h.kind = hPickModel; h.a = gr[(size_t) pickBrand].items[pickScroll + i]; return h; }
+        return h;
+    }
+    if (! calOpen && calOpenRect().contains (u)) { h.kind = hCalOpen; return h; }
     if (! calOpen && Rectangle<float> (frameW * 0.5f + 10, screen.getY() + 30, screen.getRight() - frameW * 0.5f - 20, 34).contains (u)) { h.kind = hTarget; return h; }
     if (centred (posToggle, 60, 80).contains (u)) { h.kind = u.y < posToggle.y ? hPosUp : hPosDown; return h; }
     if (centred (matchToggle, 44, 60).contains (u)) { h.kind = hMatch; return h; }
@@ -1053,8 +1079,33 @@ void CoilminesEditor::mouseDown (const MouseEvent& e)
         case hMatch:      toggleParam ("match"); break;
         case hPeak:       toggleParam ("peak"); break;
         case hVoice:      if (proc.display().voiceUsed) setChoice ("voice", h.a); else showMessage ("VOICE : FISHMAN FLUENCE ONLY"); break;
-        case hCal:        calOpen = ! calOpen; if (! calOpen && (proc.calState.load() == CoilminesProcessor::calListening || proc.calState.load() == CoilminesProcessor::calSweeping)) proc.cancelProfile(); repaint(); break;
-        case hTarget:     openTargetDrum(); break;
+        case hCalOpen:    closePicker (true); openCalibration(); break;
+        case hCalClose:   calOpen = false; if (proc.calState.load() == CoilminesProcessor::calListening || proc.calState.load() == CoilminesProcessor::calSweeping) proc.cancelProfile(); repaint(); break;
+        case hTarget:     openPicker(); break;
+        case hPickSet:
+        {
+            pickSet = h.a;
+            if (auto* p = proc.apvts.getParameter ("setB")) { p->beginChangeGesture(); p->setValueNotifyingHost (h.a == 1 ? 1.0f : 0.0f); p->endChangeGesture(); }
+            const int cur = roundToInt (proc.plain (pickSlotId()));
+            pickBrand = (int) brandGroups().size(); pickScroll = 0;
+            for (size_t b = 0; b < brandGroups().size(); ++b) if (brandGroups()[b].items.contains (cur)) pickBrand = (int) b;
+            repaint(); break;
+        }
+        case hPickPos:
+        {
+            pickPos = h.a;
+            const int cur = roundToInt (proc.plain (pickSlotId()));
+            pickBrand = (int) brandGroups().size(); pickScroll = 0;
+            for (size_t b = 0; b < brandGroups().size(); ++b) if (brandGroups()[b].items.contains (cur)) pickBrand = (int) b;
+            repaint(); break;
+        }
+        case hPickBrand:
+            pickerSelectBrand (h.a);
+            if (h.a == (int) brandGroups().size()) setChoice (pickSlotId(), CoilminesProcessor::noneIndex());
+            break;
+        case hPickModel:  setChoice (pickSlotId(), h.a); repaint(); break;
+        case hPickCancel: closePicker (false); break;
+        case hPickSelect: closePicker (true); break;
         case hFsAB:       toggleParam ("setB"); repaint (scaled (centred (layout::fsAB, 120, 120))); break;
         case hFsBypass:   toggleParam ("footswitch"); repaint (scaled (centred (layout::fsBypass, 120, 120))); break;
         case hCalGuitar:
@@ -1096,8 +1147,248 @@ void CoilminesEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetai
     const auto h = hitAt (e.position / unitScale());
     const int d = w.deltaY > 0 ? 1 : (w.deltaY < 0 ? -1 : 0);
     if (d == 0) return;
+    if (pickOpen && pickBrand < (int) brandGroups().size()
+        && pickRect (4, 0).withHeight (24.0f * (float) pickVisibleRows()).contains (e.position / unitScale()))
+    {
+        const int n = brandGroups()[(size_t) pickBrand].items.size();
+        pickScroll = jlimit (0, jmax (0, n - pickVisibleRows()), pickScroll - d);
+        askRepaintUnits (layout::screen); return;
+    }
     if (h.kind == hPosUp || h.kind == hPosDown) setChoice ("position", jlimit (0, 2, roundToInt (proc.plain ("position")) - d));
     else if (h.kind == hVoice && proc.display().voiceUsed) setChoice ("voice", jlimit (0, 2, roundToInt (proc.plain ("voice")) - d));
+}
+
+//==============================================================================
+// Ecran de choix du micro cible : marques a gauche, modeles a droite (remplace le tambour)
+//==============================================================================
+const std::vector<CoilminesEditor::BrandGroup>& CoilminesEditor::brandGroups()
+{
+    static const std::vector<BrandGroup> groups = []
+    {
+        std::vector<BrandGroup> gr;
+        const auto& l = CoilminesProcessor::targetList();
+        for (int i = 0; i < l.size(); ++i)
+        {
+            const String b (coil::pickups[l[i]].brand);
+            BrandGroup* g = nullptr;
+            for (auto& x : gr) if (x.name == b) g = &x;
+            if (g == nullptr) { gr.push_back ({ b, {} }); g = &gr.back(); }
+            g->items.add (i);
+        }
+        return gr;
+    }();
+    return groups;
+}
+
+Rectangle<float> CoilminesEditor::calOpenRect() const
+{
+    const auto s = layout::screen;
+    return { s.getRight() - 26 - 104 - 10 - 112, s.getY() + 64, 112, 24 };
+}
+
+Rectangle<float> CoilminesEditor::calCloseRect() const
+{
+    const auto s = layout::screen;
+    return { s.getRight() - 26 - 88, s.getY() + 16, 88, 24 };
+}
+
+int CoilminesEditor::pickVisibleRows() const { return 11; }
+
+Rectangle<float> CoilminesEditor::pickRect (int part, int i) const
+{
+    const auto s = layout::screen;
+    const float x0 = s.getX() + 20, top = s.getY(), split = 192;
+    switch (part)
+    {
+        case 0:  return { x0 + i * 40.0f, top + 10, 34, 22 };                    // A / B
+        case 1:  return { x0 + 94 + i * 80.0f, top + 10, 74, 22 };               // NECK / BRIDGE
+        case 2:  return { s.getRight() - 20 - 112, top + 9, 112, 24 };           // CALIBRATE
+        case 3:  return { s.getX(), top + 60 + i * 24.0f, split, 24 };           // marque
+        case 4:  return { s.getX() + split + 1, top + 60 + i * 24.0f, s.getWidth() - split - 1, 24 };   // modele
+        case 5:  return { s.getRight() - 20 - 96 - 10 - 88, s.getBottom() - 37, 88, 26 };   // CANCEL
+        case 6:  return { s.getRight() - 20 - 96, s.getBottom() - 37, 96, 26 };   // SELECT
+        default: return {};
+    }
+}
+
+const char* CoilminesEditor::pickSlotId() const
+{
+    return pickSet == 1 ? (pickPos == 0 ? "bNeck" : "bBridge") : (pickPos == 0 ? "aNeck" : "aBridge");
+}
+
+void CoilminesEditor::openPicker()
+{
+    const char* ids[4] = { "aBridge", "aNeck", "bBridge", "bNeck" };
+    for (int i = 0; i < 4; ++i) pickSaved[i] = roundToInt (proc.plain (ids[i]));
+    pickSaved[4] = proc.plain ("setB") > 0.5f ? 1 : 0;
+    pickSet = pickSaved[4];
+    pickPos = roundToInt (proc.plain ("position")) == 0 ? 0 : 1;
+    const int cur = roundToInt (proc.plain (pickSlotId()));
+    const auto& gr = brandGroups();
+    pickBrand = (int) gr.size(); pickScroll = 0;
+    for (size_t b = 0; b < gr.size(); ++b)
+        if (const int k = gr[b].items.indexOf (cur); k >= 0) { pickBrand = (int) b; pickScroll = jmax (0, k - pickVisibleRows() + 1); }
+    calOpen = false; pickOpen = true;
+    repaint();
+}
+
+void CoilminesEditor::closePicker (bool keep)
+{
+    if (! pickOpen) return;
+    if (! keep)
+    {
+        const char* ids[4] = { "aBridge", "aNeck", "bBridge", "bNeck" };
+        for (int i = 0; i < 4; ++i) if (roundToInt (proc.plain (ids[i])) != pickSaved[i]) setChoice (ids[i], pickSaved[i]);
+        if (auto* p = proc.apvts.getParameter ("setB"))
+            if ((p->getValue() > 0.5f) != (pickSaved[4] == 1)) { p->beginChangeGesture(); p->setValueNotifyingHost (pickSaved[4] ? 1.0f : 0.0f); p->endChangeGesture(); }
+    }
+    pickOpen = false;
+    repaint();
+}
+
+void CoilminesEditor::mouseDoubleClick (const MouseEvent& e)
+{
+    if (pickOpen && hitAt (e.position / unitScale()).kind == hPickModel) closePicker (true);   // double-clic sur un modele = SELECT
+}
+
+static String pickupSpecs (const coil::PickupDef& d)
+{
+    const String t (d.type);
+    String s = t;
+    if (d.kind == 1) s = "ACTIVE"; else if (d.kind == 2) s = "ACTIVE  (FLUENCE)";
+    else if (t == "HB") s = "HUMBUCKER"; else if (t == "SC") s = "SINGLE COIL"; else if (t == "P90") s = "P-90";
+    else if (t == "TB") s = "TELE BRIDGE"; else if (t == "TN") s = "TELE NECK"; else if (t == "WR") s = "WIDE RANGE";
+    const String dot = String::fromUTF8 ("  \xc2\xb7  ");
+    s << dot << (d.pos == 2 ? "BRIDGE" : d.pos == 0 ? "NECK" : "MIDDLE");
+    if (d.strings == 7) s << dot << "7 STRINGS";
+    if (d.kind == 0 && d.R > 0) s << dot << String (d.R / 1000.0f, 1) << String::fromUTF8 (" k\xce\xa9") << dot << String (d.L, 1) << " H";
+    return s;
+}
+
+void CoilminesEditor::drawPicker (Graphics& g)
+{
+    const auto s = layout::screen;
+    const Colour dim = amber.withMultipliedBrightness (0.42f), dim2 = amber.withMultipliedBrightness (0.22f);
+    const Colour soft (0xffcfcfd4), grey (0xff8f8f95);
+    const float top = s.getY(), split = 192;
+    const auto& gr = brandGroups();
+    const int cur = roundToInt (proc.plain (pickSlotId()));
+    const bool none = cur >= CoilminesProcessor::noneIndex();
+
+    auto pill = [&] (Rectangle<float> r, const String& t, bool on, float em)
+    {
+        g.setColour (on ? amber.withAlpha (0.20f) : Colours::transparentBlack); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (on ? amber : amber.withMultipliedBrightness (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, on ? 1.4f : 1.0f);
+        drawText (g, t, em, r.getCentreX(), r.getCentreY() + 0.5f, on ? amber : amber.withMultipliedBrightness (0.62f), 0.14f, 0);
+    };
+    // en-tete : jeu A / B, micro manche / chevalet, CALIBRATE
+    for (int i = 0; i < 2; ++i) pill (pickRect (0, i), i == 0 ? "A" : "B", pickSet == i, 10.0f);
+    for (int i = 0; i < 2; ++i) pill (pickRect (1, i), i == 0 ? "NECK" : "BRIDGE", pickPos == i, 9.0f);
+    {
+        const auto r = pickRect (2);
+        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
+        g.drawEllipse (r.getX() + 12, r.getCentreY() - 4.5f, 9, 9, 1.4f);
+        g.fillEllipse (r.getX() + 14.8f, r.getCentreY() - 1.7f, 3.4f, 3.4f);
+        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, amber, 0.16f, 0);
+    }
+    g.setColour (dim2);
+    g.drawLine (s.getX(), top + 42, s.getRight(), top + 42, 1.0f);
+    g.drawLine (s.getX() + split, top + 42, s.getX() + split, s.getBottom() - 46, 1.0f);
+    g.drawLine (s.getX(), s.getBottom() - 46, s.getRight(), s.getBottom() - 46, 1.0f);
+    drawText (g, "BRAND", 8.0f, s.getX() + 14, top + 52, dim, 0.18f, 1);
+    if (pickBrand < (int) gr.size())
+        drawText (g, String::fromUTF8 ("MODEL  \xc2\xb7  ") + gr[(size_t) pickBrand].name.toUpperCase(), 8.0f, s.getX() + split + 15, top + 52, dim, 0.18f, 1);
+
+    auto highlight = [&] (Rectangle<float> r)
+    {
+        g.setGradientFill (ColourGradient (amber.withAlpha (0.22f), r.getX(), 0, amber.withAlpha (0.05f), r.getRight(), 0, false));
+        g.fillRect (r);
+        g.setColour (amber); g.fillRect (r.withWidth (2.5f));
+    };
+    // colonne des marques (+ aucun micro cible)
+    for (int i = 0; i <= (int) gr.size(); ++i)
+    {
+        const auto r = pickRect (3, i);
+        const bool isNone = i == (int) gr.size();
+        const bool sel = isNone ? (none && pickBrand == i) : pickBrand == i;
+        if (sel) highlight (r);
+        g.setColour (Colours::white.withAlpha (0.035f)); g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), 1.0f);
+        if (isNone)
+        {
+            g.setColour (sel ? amber : grey); g.setFont (Font (FontOptions (medFace).withPointHeight (10.5f)));
+            g.drawText ("None  (source, raw)", r.withTrimmedLeft (14), Justification::centredLeft, true);
+        }
+        else
+        {
+            g.setColour (sel ? amber : white); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
+            g.drawText (gr[(size_t) i].name, r.withTrimmedLeft (14).withTrimmedRight (30), Justification::centredLeft, true);
+            g.setColour (Colour (0xff6b5a45)); g.setFont (Font (FontOptions (medFace).withPointHeight (8.5f)));
+            g.drawText (String (gr[(size_t) i].items.size()), r.withTrimmedRight (12), Justification::centredRight, false);
+        }
+    }
+    // colonne des modeles : nom + etiquettes courtes (7 cordes, B / N)
+    if (pickBrand < (int) gr.size())
+    {
+        const auto& items = gr[(size_t) pickBrand].items;
+        const auto& l = CoilminesProcessor::targetList();
+        for (int i = 0; i < pickVisibleRows() && pickScroll + i < items.size(); ++i)
+        {
+            const int ti = items[pickScroll + i];
+            const auto& d = coil::pickups[l[ti]];
+            const auto r = pickRect (4, i);
+            const bool sel = ti == cur;
+            if (sel) highlight (r);
+            g.setColour (Colours::white.withAlpha (0.035f)); g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), 1.0f);
+            g.setColour (sel ? amber : white); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
+            g.drawText (d.model, r.withTrimmedLeft (15).withTrimmedRight (60), Justification::centredLeft, true);
+            float cx = r.getRight() - 14;
+            auto chip = [&] (const String& t)
+            {
+                const auto c = Rectangle<float> (cx - 16, r.getCentreY() - 7, 16, 14);
+                g.setColour (amber.withAlpha (sel ? 0.75f : 0.45f)); g.drawRoundedRectangle (c.reduced (0.5f), 3.5f, 1.0f);
+                drawText (g, t, 7.5f, c.getCentreX(), c.getCentreY() + 0.5f, amber.withAlpha (sel ? 1.0f : 0.8f), 0.0f, 0);
+                cx -= 21;
+            };
+            chip (d.pos == 2 ? "B" : d.pos == 0 ? "N" : "M");
+            if (d.strings == 7) chip ("7");
+        }
+        if (items.size() > pickVisibleRows())   // petite barre de defilement
+        {
+            const float y0 = top + 62, hh = 24.0f * (float) pickVisibleRows() - 4;
+            const float bh = hh * (float) pickVisibleRows() / (float) items.size();
+            const float by = y0 + (hh - bh) * (float) pickScroll / (float) (items.size() - pickVisibleRows());
+            g.setColour (amber.withAlpha (0.45f)); g.fillRoundedRectangle (s.getRight() - 4, by, 2.5f, bh, 1.2f);
+        }
+    }
+    else
+    {
+        g.setColour (soft); g.setFont (Font (FontOptions (medFace).withPointHeight (11.0f)));
+        g.drawText ("No target pickup : the source guitar is heard raw.", pickRect (4, 4).withHeight (24), Justification::centred, false);
+    }
+    // pied : micro choisi + CANCEL / SELECT
+    const float x0 = s.getX() + 20;
+    if (none)
+    {
+        g.setColour (amber); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
+        g.drawText ("None  (source pickup)", Rectangle<float> (x0, s.getBottom() - 42, 260, 20), Justification::centredLeft, true);
+        drawText (g, "THE GUITAR IS HEARD RAW", 7.5f, x0, s.getBottom() - 15, grey, 0.10f, 1);
+    }
+    else
+    {
+        const auto& d = coil::pickups[CoilminesProcessor::targetList()[cur]];
+        g.setColour (amber); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
+        g.drawText (String (d.brand) + String::fromUTF8 (" \xc2\xb7 ") + d.model, Rectangle<float> (x0, s.getBottom() - 42, 290, 20), Justification::centredLeft, true);
+        drawText (g, pickupSpecs (d), 7.5f, x0, s.getBottom() - 15, grey, 0.10f, 1);
+    }
+    {
+        const auto c = pickRect (5);
+        g.setColour (amber.withMultipliedBrightness (0.5f)); g.drawRoundedRectangle (c.reduced (0.5f), c.getHeight() * 0.5f, 1.2f);
+        drawText (g, "CANCEL", 10.0f, c.getCentreX(), c.getCentreY() + 0.5f, amber.withMultipliedBrightness (0.7f), 0.18f, 0);
+        const auto o = pickRect (6);
+        g.setColour (amber); g.fillRoundedRectangle (o, o.getHeight() * 0.5f);
+        drawText (g, "SELECT", 10.0f, o.getCentreX(), o.getCentreY() + 0.5f, Colour (0xff1a0f02), 0.18f, 0);
+    }
 }
 
 //==============================================================================
@@ -1254,7 +1545,7 @@ void CoilminesEditor::showContextMenu (int learnIdx)
             const char* slotIds[4] = { "aBridge", "aNeck", "bBridge", "bNeck" };
             if (r == NineHandsWindow::idLatch || r == NineHandsWindow::idMomentary) ed.setChoice ("midiFsMode", r == NineHandsWindow::idMomentary ? 1 : 0);
             else if (r == 90) ed.askSavePreset();
-            else if (r == 95) { ed.calOpen = ! ed.calOpen; ed.repaint(); }
+            else if (r == 95) { if (ed.calOpen) { ed.calOpen = false; ed.repaint(); } else ed.openCalibration(); }
             else if (r >= 5000 && r < 5200) ed.handleGuitarMenu (r - 5000);
             else if (r >= 100 && r < 1000) pr.applyFactoryPreset (r - 100);
             else if (r >= 3000 && r < 3800) ed.setChoice (slotIds[(r - 3000) / 200], (r - 3000) % 200);

@@ -1,6 +1,6 @@
 # Coilmines
 
-**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 58 modèles chiffrés (Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson, Fender). La touche **CAL** écoute la guitare qui entre et en fait le **profil** du micro d'origine, pour un rendu plus juste.
+**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 58 modèles chiffrés (Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson, Fender). Le bouton **CALIBRATE**, dans l'écran, écoute la guitare qui entre et en fait le **profil** du micro d'origine, pour un rendu plus juste.
 
 <p align="center">
   <a href="https://github.com/Nine-Hands-Dsp/Coilmines/releases/latest/download/Coilmines-VST3-Windows.zip"><img alt="Télécharger pour Windows" src="https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-Windows-0078D6?style=for-the-badge"></a>
@@ -25,7 +25,7 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 | Commande | Rôle |
 |---|---|
 | **POSITION** (NECK / BOTH / BRIDGE) | À régler comme le sélecteur de la guitare : le micro cible prend la place de celui qui joue. BOTH = les deux micros cibles en parallèle. |
-| Écran : **TARGET** | Clic sur le nom : tambour de choix du micro cible pour la position en cours. Clic droit : les quatre emplacements (jeu A / B, chevalet / manche), rangés par marque. |
+| Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite (étiquettes 7 cordes et B / N), SELECT ou CANCEL. Clic droit : les quatre emplacements (jeu A / B, chevalet / manche), rangés par marque. |
 | **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
@@ -33,13 +33,13 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 | **MATCH LEVEL** | Coupé (réglage d'usine) : l'écart réel de sortie entre micros est conservé. Allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
 | **PEAK PROTECT** | Limite douce à -1 dBFS. |
 | **VOICE 1-2-3** | Voix des Fishman Fluence (actives seulement avec un Fluence). |
-| **CAL** | Ouvre le calibrage et le profil par écoute (voir plus bas). |
+| Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. |
 | Footswitch **A / B** | Bascule entre les deux jeux de micros cibles (anneau allumé = jeu B). |
 | Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
 
 Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assigné d'usine. Fenêtre 60 / 75 / 100 % (jusqu'à 150 %), réglage Glow 25 à 100 %.
 
-## Calibrage (touche CAL)
+## Calibrage (bouton CALIBRATE)
 
 **Guitares enregistrées** : en haut du calibrage, clic sur le nom de la guitare (ou clic droit > Guitar) : choisir une guitare, **Save**, **Save as** (aussi le bouton SAVE AS à côté du nom, et KEEP AS sur le résultat d'un profil), la renommer, en créer une nouvelle ou la supprimer. Le calibrage et le profil sont enregistrés dans la guitare active (`Nine Hands DSP/Coilmines/Guitars/<nom>.coilguitar`), et le projet recharge sa guitare à l'ouverture.
 
@@ -76,6 +76,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.7.0** : choix du micro cible sur un écran séparé (marques / modèles) à la place du tambour ; bouton CALIBRATE dans l'écran, la touche CAL quitte la façade.
 - **1.6.0** : plus de brillance pour les simples bobinages (bosse de présence par type : Strat, Tele, P-90 ; plafond de correction porté à +24 dB vers un simple bobinage).
 - **1.5.0** : ouverture sur le preset Default, sans micro cible (la guitare passe brute) ; choix « None (source) » pour chaque emplacement.
 - **1.4.0** : MORPH jusqu'à 200 % pour intensifier le caractère du micro cible ; Save / Save as dans le menu des guitares, bouton SAVE AS et KEEP AS.
