@@ -837,7 +837,17 @@ String CoilminesEditor::statusText (const String& id) const
     if (prm == nullptr) return {};
     if (id == "footswitch") return prm->getValue() > 0.5f ? "COILMINES ON" : "BYPASS";
     if (id == "abc") return "SET " + prm->getCurrentValueAsText() + String::fromUTF8 ("  \xc2\xb7  ") + proc.display().target.toUpperCase();
-    if (id == "position") return "POSITION  " + prm->getCurrentValueAsText().toUpperCase();
+    const String dot = String::fromUTF8 ("  \xc2\xb7  ");
+    if (id == "position")
+    {
+        const int p = roundToInt (proc.plain ("position"));
+        return p == 0 ? "PICKUP 1" + dot + "NECK" : p == 1 ? "PICKUP 1+2" + dot + "BOTH" : "PICKUP 2" + dot + "BRIDGE";
+    }
+    if (id == "voice") return "VOICE " + prm->getCurrentValueAsText() + (proc.display().voiceUsed ? String() : dot + "FISHMAN FLUENCE ONLY");
+    if (id == "fStrings" || id == "fCoil" || id == "fActive") return "FILTER" + dot + prm->getCurrentValueAsText().toUpperCase();
+    if (id == "fOn") return prm->getValue() > 0.5f ? "FILTERS ON" : "ALL PICKUPS";
+    if (id == "match") return prm->getValue() > 0.5f ? "LEVEL MATCH ON" : "LEVEL MATCH OFF";
+    if (id == "peak") return prm->getValue() > 0.5f ? "PEAK PROTECT ON" : "PEAK PROTECT OFF";
     const int li = CoilminesProcessor::learnIndexOf (id);
     const String name = li >= 0 ? CoilminesProcessor::learnDef (li).name : prm->getName (40);
     return (name + "  " + prm->getCurrentValueAsText()).toUpperCase();
@@ -867,18 +877,27 @@ void CoilminesEditor::timerCallback()
     for (int i = 0; i < numWatch; ++i)
     {
         const float v = proc.plain (watchIds[i]);
-        if (std::abs (v - lastVals[i]) > 1.0e-4f) { lastVals[i] = v; changed = i; ++nChanged; }
+        if (std::abs (v - lastVals[i]) > 1.0e-4f)
+        {
+            lastVals[i] = v; ++nChanged;
+            if (changed < 0 || String (watchIds[i]) != "fOn") changed = i;     // fOn suit un selecteur filtre : on affiche le selecteur
+        }
     }
     const int pc = proc.presetCounter.load();
-    const bool presetChanged = pc != lastPresetCounter;
-    if (presetChanged)
+    bool presetLoaded = false;
+    if (pc != lastPresetCounter)
     {
+        // le compteur bouge aussi quand un reglage modifie le preset (« * ») : seul un vrai chargement efface la ligne d'etat
         lastPresetCounter = pc;
-        presetLine = proc.presetName() + (proc.presetIsModified() ? " *" : "");
-        nChanged = 0; statusUntil = 0;
+        const String nm = proc.presetName();
+        const bool mod = proc.presetIsModified();
+        presetLoaded = nm != lastPresetName || ! mod;
+        lastPresetName = nm;
+        presetLine = nm + (mod ? " *" : "");
+        if (presetLoaded) statusUntil = 0;
         askRepaintUnits (layout::presetRect.expanded (60, 4));
     }
-    if (nChanged == 1 && ! presetChanged) { showStatus (watchIds[changed]); proc.markModified(); }
+    if (nChanged >= 1 && nChanged <= 2 && ! presetLoaded) { showStatus (watchIds[changed]); proc.markModified(); }
     if (nChanged > 0 && pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
     if (nChanged > 0)
     {
@@ -1070,8 +1089,11 @@ void CoilminesEditor::pressAt (Point<float> u)
         case hPresetName: showPresetMenu(); break;
         case hSwitch:
             setChoice (switchParam[h.a], h.b); askRepaintUnits (layout::switches[h.a].r.expanded (6));
-            if (h.a == 0 || h.a == 1 || h.a == 3) setChoice ("fOn", 1);     // un selecteur filtre bouge : les filtres s'appliquent
-            if (h.a == 4 && ! proc.display().voiceUsed) showMessage ("VOICE : FISHMAN FLUENCE ONLY");
+            if (h.a == 0 || h.a == 1 || h.a == 3)
+            {   // un selecteur filtre bouge : les filtres s'appliquent et l'ecran de choix des micros s'ouvre
+                setChoice ("fOn", 1);
+                if (! pickOpen && ! calOpen) openPicker(); else if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
+            }
             break;
         case hMatch:      toggleParam ("match"); askRepaintUnits (layout::btnMatch.expanded (4)); break;
         case hPeak:       toggleParam ("peak"); askRepaintUnits (layout::btnPeak.expanded (4)); break;
@@ -1124,7 +1146,11 @@ void CoilminesEditor::mouseDrag (const MouseEvent& e)
     const int n = switchPositions[pressedHit.a];
     const float t = jlimit (0.0f, 0.999f, (e.position.y / unitScale() - r.getY()) / r.getHeight());
     const int p = jlimit (0, n - 1, (int) (t * (float) n));
-    if (p != roundToInt (proc.plain (switchParam[pressedHit.a]))) { setChoice (switchParam[pressedHit.a], p); askRepaintUnits (r.expanded (6)); }
+    if (p != roundToInt (proc.plain (switchParam[pressedHit.a])))
+    {
+        setChoice (switchParam[pressedHit.a], p); askRepaintUnits (r.expanded (6));
+        if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
+    }
 }
 
 void CoilminesEditor::mouseUp (const MouseEvent&)
@@ -1163,7 +1189,11 @@ void CoilminesEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetai
     if (h.kind == hSwitch)
     {
         setChoice (switchParam[h.a], jlimit (0, switchPositions[h.a] - 1, roundToInt (proc.plain (switchParam[h.a])) - d));
-        if (h.a == 0 || h.a == 1 || h.a == 3) setChoice ("fOn", 1);
+        if (h.a == 0 || h.a == 1 || h.a == 3)
+        {
+            setChoice ("fOn", 1);
+            if (! pickOpen && ! calOpen) openPicker(); else if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
+        }
     }
 }
 
