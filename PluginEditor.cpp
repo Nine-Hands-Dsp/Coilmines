@@ -15,7 +15,7 @@ namespace
 
     const char* const watchIds[CoilminesEditor::numWatch] = { "position", "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck", "abc", "voice",
                                                               "morph", "magnet", "body", "chime", "output", "match", "peak", "footswitch", "midiFsMode",
-                                                              "fStrings", "fCoil", "fActive" };
+                                                              "fStrings", "fCoil", "fActive", "fOn" };
     // selecteurs de la facade : parametre et nombre de positions (haut -> bas)
     const char* const switchParam[5] = { "fStrings", "fCoil", "position", "fActive", "voice" };
     const int switchPositions[5] = { 2, 2, 3, 2, 3 };
@@ -625,6 +625,7 @@ void CoilminesEditor::drawPresetBar (Graphics& g)
     const float aw = 40.0f;
     if (pa > 0.0f)
     {
+        g.setColour (Colours::black);
         g.setOpacity (pa * (hoverPreset == 1 ? 1.0f : 0.85f)); g.drawImage (arrowImg[0], layout::arrowLeft);
         g.setOpacity (pa * (hoverPreset == 3 ? 1.0f : 0.85f)); g.drawImage (arrowImg[1], layout::arrowRight);
         g.setOpacity (1.0f);
@@ -645,6 +646,9 @@ void CoilminesEditor::drawFacade (Graphics& g)
     using namespace layout;
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
     const float glow = (float) glowPercent / 100.0f;
+    // drawImage peint avec l'alpha de la couleur courante : sans ce reglage, une couleur transparente laissee par la
+    // ligne d'etat ou un halo rend les sprites suivants transparents (selecteurs, footswitches invisibles)
+    g.setColour (Colours::black); g.setOpacity (1.0f);
     // selecteurs : 2 positions (haut / bas) ou 3 (haut / milieu / bas)
     for (int i = 0; i < 5; ++i)
     {
@@ -658,6 +662,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
         const bool on = proc.plain (b == 0 ? "match" : "peak") > 0.5f;
         const bool down = pressedHit.kind == (b == 0 ? hMatch : hPeak);
         const auto r = b == 0 ? btnMatch : btnPeak;
+        g.setColour (Colours::black); g.setOpacity (1.0f);
         g.drawImage (btnImg[b][down ? 1 : (on ? 2 : 0)], r);
         if (on && ! down)
         {
@@ -674,6 +679,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
     // footswitches : BYPASS (anneau allume = Coilmines actif), A / B / C (anneau : A eteint, B a moitie, C plein)
     auto ring = [&] (int i, Rectangle<float> sprite, Rectangle<float> ledRect, float lv, bool pressed)
     {
+        g.setColour (Colours::black); g.setOpacity (1.0f);
         g.drawImage (fsImg[i][pressed ? 1 : 0], sprite);
         if (lv <= 0.003f) return;
         // halo comme Octopus : lumiere diffuse de part et d'autre de l'anneau (rayon de l'anneau du sprite : 37,25 unites)
@@ -770,6 +776,7 @@ void CoilminesEditor::paint (Graphics& g)
     repaintAskedMs = 0.0;
     g.fillAll (Colour (0xff111113));
     const Image& bg = plateScaled.isValid() ? plateScaled : plate;
+    g.setColour (Colours::black); g.setOpacity (1.0f);
     g.setImageResamplingQuality (Graphics::mediumResamplingQuality);
     if (bg.isValid()) g.drawImage (bg, getLocalBounds().toFloat());
 
@@ -794,6 +801,7 @@ void CoilminesEditor::paintOverChildren (Graphics& g)
     }
     // reflets du verre des ecrans, par-dessus leur contenu
     const Image& gl = glassScaled.isValid() ? glassScaled : glass;
+    g.setColour (Colours::black); g.setOpacity (1.0f);
     g.setImageResamplingQuality (Graphics::mediumResamplingQuality);
     if (gl.isValid()) g.drawImage (gl, getLocalBounds().toFloat());
 }
@@ -976,6 +984,7 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
         for (int i = 0; i < 3; ++i) if (pickRect (0, i).contains (v)) { h.kind = hPickSet; h.a = i; return h; }
         for (int i = 0; i < 2; ++i) if (pickRect (1, i).contains (v)) { h.kind = hPickPos; h.a = i; return h; }
         if (pickRect (2).contains (v)) { h.kind = hCalOpen; return h; }
+        if (pickRect (7).contains (v)) { h.kind = hPickAll; return h; }
         if (pickRect (5).contains (v)) { h.kind = hPickCancel; return h; }
         if (pickRect (6).contains (v)) { h.kind = hPickSelect; return h; }
         const auto& gr = brandGroups();
@@ -1061,6 +1070,7 @@ void CoilminesEditor::pressAt (Point<float> u)
         case hPresetName: showPresetMenu(); break;
         case hSwitch:
             setChoice (switchParam[h.a], h.b); askRepaintUnits (layout::switches[h.a].r.expanded (6));
+            if (h.a == 0 || h.a == 1 || h.a == 3) setChoice ("fOn", 1);     // un selecteur filtre bouge : les filtres s'appliquent
             if (h.a == 4 && ! proc.display().voiceUsed) showMessage ("VOICE : FISHMAN FLUENCE ONLY");
             break;
         case hMatch:      toggleParam ("match"); askRepaintUnits (layout::btnMatch.expanded (4)); break;
@@ -1085,6 +1095,7 @@ void CoilminesEditor::pressAt (Point<float> u)
             break;
         case hPickModel:  setChoice (pickSlotId(), h.a); repaint(); break;
         case hPickCancel: closePicker (false); break;
+        case hPickAll:    toggleParam ("fOn"); break;      // la liste se resynchronise au tick suivant
         case hPickSelect: closePicker (true); break;
         case hFsAB:       setChoice ("abc", (roundToInt (proc.plain ("abc")) + 1) % 3); askRepaintUnits (layout::fsABLed); break;
         case hFsBypass:   toggleParam ("footswitch"); askRepaintUnits (layout::fsBypassLed); break;
@@ -1149,7 +1160,11 @@ void CoilminesEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetai
         pickScroll = jlimit (0, jmax (0, n - pickVisibleRows()), pickScroll - d);
         askRepaintUnits (layout::mainScreen); return;
     }
-    if (h.kind == hSwitch) setChoice (switchParam[h.a], jlimit (0, switchPositions[h.a] - 1, roundToInt (proc.plain (switchParam[h.a])) - d));
+    if (h.kind == hSwitch)
+    {
+        setChoice (switchParam[h.a], jlimit (0, switchPositions[h.a] - 1, roundToInt (proc.plain (switchParam[h.a])) - d));
+        if (h.a == 0 || h.a == 1 || h.a == 3) setChoice ("fOn", 1);
+    }
 }
 
 //==============================================================================
@@ -1174,6 +1189,7 @@ std::vector<CoilminesEditor::BrandGroup> CoilminesEditor::brandGroups() const
     // 1 = cordes, 2 = bobinage, 4 = electronique : on garde le plus de filtres possible sans vider la liste
     int mask = 0;
     for (int m : { 7, 6, 3, 2, 5, 4, 1, 0 })
+        if (proc.plain ("fOn") > 0.5f)
     {
         bool any = false;
         for (int i = 0; i < l.size() && ! any; ++i) any = pickupPassesFilters (i, m);
@@ -1226,6 +1242,7 @@ Rectangle<float> CoilminesEditor::pickRect (int part, int i) const
         case 0:  return { x0 + i * 40.0f, top + 10, 34, 22 };                    // A / B / C
         case 1:  return { x0 + 134 + i * 80.0f, top + 10, 74, 22 };              // NECK / BRIDGE
         case 2:  return { s.getRight() - 20 - 112, top + 9, 112, 24 };           // CALIBRATE
+        case 7:  return { x0 + 134 + 2 * 80.0f + 16, top + 10, 112, 22 };        // ALL PICKUPS (filtres coupes)
         case 3:  return { s.getX(), top + 60 + i * 24.0f, split, 24 };           // marque
         case 4:  return { s.getX() + split + 1, top + 60 + i * 24.0f, s.getWidth() - split - 1, 24 };   // modele
         case 5:  return { s.getRight() - 20 - 96 - 10 - 88, s.getBottom() - 37, 88, 26 };   // CANCEL
@@ -1301,6 +1318,7 @@ void CoilminesEditor::drawPicker (Graphics& g)
     // en-tete : jeu A / B, micro manche / chevalet, CALIBRATE
     for (int i = 0; i < 3; ++i) pill (pickRect (0, i), String::charToString ((juce_wchar) ('A' + i)), pickSet == i, 10.0f);
     for (int i = 0; i < 2; ++i) pill (pickRect (1, i), i == 0 ? "NECK" : "BRIDGE", pickPos == i, 9.0f);
+    pill (pickRect (7), "ALL PICKUPS", proc.plain ("fOn") < 0.5f, 9.0f);
     {
         const auto r = pickRect (2);
         g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
@@ -1319,10 +1337,11 @@ void CoilminesEditor::drawPicker (Graphics& g)
     {   // filtre des selecteurs de la facade
         const String dot = String::fromUTF8 ("  \xc2\xb7  ");
         // filtre ignore (il viderait la liste) : affiche « ANY ... »
-        const String ft = String ((filterMask & 1) == 0 ? "ANY STRINGS" : proc.plain ("fStrings") > 0.5f ? "7 STRINGS" : "6 STRINGS")
+        const String ft = proc.plain ("fOn") < 0.5f ? String::fromUTF8 ("ALL PICKUPS  \xc2\xb7  MOVE A SWITCH TO FILTER") :
+                          String ((filterMask & 1) == 0 ? "ANY STRINGS" : proc.plain ("fStrings") > 0.5f ? "7 STRINGS" : "6 STRINGS")
                         + dot + ((filterMask & 2) == 0 ? "ANY COIL" : proc.plain ("fCoil") > 0.5f ? "HUMBUCKER" : "SINGLE COIL")
                         + dot + ((filterMask & 4) == 0 ? "ANY TYPE" : proc.plain ("fActive") > 0.5f ? "ACTIVE" : "PASSIVE");
-        drawText (g, ft, 8.0f, s.getRight() - 16, top + 52, filterMask == 7 ? amber.withMultipliedBrightness (0.62f) : redAcc, 0.14f, 2);
+        drawText (g, ft, 8.0f, s.getRight() - 16, top + 52, filterMask == 7 || proc.plain ("fOn") < 0.5f ? amber.withMultipliedBrightness (0.62f) : redAcc, 0.14f, 2);
     }
 
     auto highlight = [&] (Rectangle<float> r)
@@ -1366,17 +1385,21 @@ void CoilminesEditor::drawPicker (Graphics& g)
             if (sel) highlight (r);
             g.setColour (Colours::white.withAlpha (0.035f)); g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), 1.0f);
             g.setColour (sel ? amber : white); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
-            g.drawText (d.model, r.withTrimmedLeft (15).withTrimmedRight (60), Justification::centredLeft, true);
+            g.drawText (d.model, r.withTrimmedLeft (15).withTrimmedRight (200), Justification::centredLeft, true);
+            // etiquettes en bout de ligne (de droite a gauche) : 7 STR, type, position
             float cx = r.getRight() - 14;
             auto chip = [&] (const String& t)
             {
-                const auto c = Rectangle<float> (cx - 16, r.getCentreY() - 7, 16, 14);
-                g.setColour (amber.withAlpha (sel ? 0.75f : 0.45f)); g.drawRoundedRectangle (c.reduced (0.5f), 3.5f, 1.0f);
-                drawText (g, t, 7.5f, c.getCentreX(), c.getCentreY() + 0.5f, amber.withAlpha (sel ? 1.0f : 0.8f), 0.0f, 0);
-                cx -= 21;
+                const float w = (float) t.length() * 6.2f + 14.0f;
+                const auto c = Rectangle<float> (cx - w, r.getCentreY() - 7.5f, w, 15);
+                g.setColour (redAcc.withAlpha (sel ? 0.85f : 0.45f)); g.drawRoundedRectangle (c.reduced (0.5f), 3.5f, 1.0f);
+                drawText (g, t, 7.5f, c.getCentreX(), c.getCentreY() + 0.5f, sel ? Colours::white : amber.withAlpha (0.82f), 0.12f, 0);
+                cx -= w + 5;
             };
-            chip (d.pos == 2 ? "B" : d.pos == 0 ? "N" : "M");
-            if (d.strings == 7) chip ("7");
+            const String ty (d.type);
+            if (d.strings == 7) chip ("7 STR");
+            chip (d.kind == 1 ? "EMG" : d.kind == 2 ? "FLUENCE" : ty == "TB" || ty == "TN" ? "TELE" : ty == "P90" ? "P-90" : ty);
+            chip (d.pos == 2 ? "BRIDGE" : d.pos == 0 ? "NECK" : "MIDDLE");
         }
         if (items.size() > pickVisibleRows())   // petite barre de defilement
         {

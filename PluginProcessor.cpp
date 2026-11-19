@@ -121,6 +121,7 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
     ch ("fStrings", "Filter Strings", { "6 strings", "7 strings" }, 1);
     ch ("fCoil",    "Filter Coil",    { "Single coil", "Humbucker" }, 1);
     ch ("fActive",  "Filter Electronics", { "Passive", "Active" }, 0);
+    bl ("fOn", "Filter On", false);                      // filtres actifs des qu'on bouge un selecteur ; ALL dans l'ecran les coupe
     ch ("voice", "Voice", { "1", "2", "3" }, d.voice);
     fl ("morph",  "Morph",  { 0.0f, 200.0f, 0.01f }, d.morph, pct);     // > 100 % : caractere du micro cible intensifie
     fl ("magnet", "Magnet", { -100.0f, 100.0f, 0.01f }, d.magnet, spct);
