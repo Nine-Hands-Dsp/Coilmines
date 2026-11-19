@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.3** : l'écran de choix ne montre que les micros de la position (chevalet avec Pickup 1, manche avec Pickup 2) et suit le sélecteur ; texte de la pastille des presets et de la ligne d'état plus petit ; CALIBRATE un peu plus bas ; en bypass, tout s'éteint (inscriptions, lettres, jauges, VU-mètres, écran assombri).
 - **1.9.2** : Level ou Match, Peak ou Protect : un seul mot allumé selon le mode ; CALIBRATE en haut à droite de l'écran ; inscription BYPASS allumée quand l'effet est actif ; A / B / C : seule la lettre du jeu actif s'allume (plus de trait).
 - **1.9.1** : les inscriptions des sélecteurs et des boutons s'allumaient à moitié (seule la zone de la commande était repeinte) : la zone repeinte couvre maintenant les textes.
 - **1.9.0** : Pickup 1 = chevalet, Pickup 2 = manche ; presets d'usine retirés (Default + presets utilisateur, avec Delete) ; Level Match et Peak Protect sans lumière, leurs inscriptions s'allument quand le mode est actif, comme celles des sélecteurs ; VU-mètres ambre puis rouges à la saturation ; badge PROFILED retiré, CALIBRATE à sa place, rouge puis vert une fois calibré.

@@ -139,6 +139,7 @@ private:
 
     int lastAbc = -1; double abFlashUntil = 0;
     juce::String lastPresetName;
+    bool lastLive = true;
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
 
     // ecran de choix du micro cible : marques a gauche, modeles a droite

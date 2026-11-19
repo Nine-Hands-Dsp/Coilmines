@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.2"
+VERSION = "1.9.3"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -153,7 +153,7 @@ def story():
             ["10", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"],
             ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
             ["13", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["14", "OUTPUT", "−12 à +12 dB"],
-            ["15", "Footswitch BYPASS", "effet / bypass : anneau et inscription BYPASS allumés quand Coilmines est actif"],
+            ["15", "Footswitch BYPASS", "effet / bypass : anneau et inscription BYPASS allumés quand Coilmines est actif ; en bypass, toutes les lumières s'éteignent (inscriptions, jauges, VU-mètres) et l'écran s'assombrit"],
             ["16", "6 Strings / 7 Strings", "filtre de la liste des micros : versions 6 ou 7 cordes"],
             ["17", "Single Coil / Humbucker", "filtre : simples bobinages (Strat, Tele, P-90) ou humbuckers"],
             ["18", "Pickup 1 / 1+2 / Pickup 2", "position du sélecteur de la guitare : chevalet, les deux, manche"],
@@ -181,7 +181,7 @@ def story():
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
                   "<b>Voice 1 / 2 / 3</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; le sélecteur est sans effet sur les autres micros."])
     f.append(Table([[[P("<b>Écran de choix du micro</b>"), P("En haut : le jeu <b>A</b>, <b>B</b> ou <b>C</b> (il devient le jeu actif, pour entendre ce que vous choisissez) et l'emplacement <b>NECK</b> ou <b>BRIDGE</b> ; il s'ouvre sur le micro de la position en cours (chevalet en BOTH) du jeu actif."),
-                       P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place ; seuls les micros qui passent les trois filtres de la façade sont listés. À droite les <b>modèles</b> de la marque, avec en bout de ligne la position pour laquelle il est conçu (<b>BRIDGE</b>, <b>NECK</b>, <b>MIDDLE</b>), son type (<b>HB</b>, <b>SC</b>, <b>TELE</b>, <b>P-90</b>, <b>WR</b>, <b>EMG</b>, <b>FLUENCE</b>) et <b>7 STR</b> pour les versions 7 cordes ; molette pour faire défiler."),
+                       P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place ; seuls les micros de l'emplacement édité sont listés (chevalet pour Pickup 1, manche pour Pickup 2 ; l'écran suit le sélecteur Pickup) et qui passent les trois filtres de la façade. À droite les <b>modèles</b> de la marque, avec en bout de ligne la position pour laquelle il est conçu (<b>BRIDGE</b>, <b>NECK</b>, <b>MIDDLE</b>), son type (<b>HB</b>, <b>SC</b>, <b>TELE</b>, <b>P-90</b>, <b>WR</b>, <b>EMG</b>, <b>FLUENCE</b>) et <b>7 STR</b> pour les versions 7 cordes ; molette pour faire défiler."),
                        P("Un clic sur un modèle le fait entendre aussitôt ; en bas à droite, sa courbe (trait rouge) se compare à celle de ton micro (tirets), montés dans ta guitare ; la ligne du bas donne sa fiche (type, position, résistance, inductance). <b>SELECT</b> (ou double-clic) valide, <b>CANCEL</b> remet les micros d'avant. <b>CALIBRATE</b> ouvre le calibrage.")],
                       img("picker.png", 84 * mm)]], colWidths=[W - 88 * mm, 88 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(PageBreak())

@@ -650,6 +650,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
     using namespace layout;
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
     const float glow = (float) glowPercent / 100.0f;
+    const bool live = proc.plain ("footswitch") > 0.5f;      // bypass : toutes les lumieres de la facade s'eteignent
     // drawImage peint avec l'alpha de la couleur courante : sans ce reglage, une couleur transparente laissee par la
     // ligne d'etat ou un halo rend les sprites suivants transparents (selecteurs, footswitches invisibles)
     g.setColour (Colours::black); g.setOpacity (1.0f);
@@ -665,7 +666,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
         {
             if (pz == 1 && switchPositions[i] == 2) continue;
             const int li = labelIndex (String (names[i]) + (pz == 0 ? "_top" : pz == 1 ? "_mid" : "_bottom"));
-            if (li >= 0) g.drawImage (pz == k ? lblOn[li] : lblOff[li], layout::labels[li].r);
+            if (li >= 0) g.drawImage (pz == k && live ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
     }
     // boutons poussoirs : enfonce pendant le clic, verrouille (halo) quand actif
@@ -680,7 +681,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
         for (int part = 0; part < 2; ++part)
         {
             const int li = labelIndex (String (b == 0 ? "match" : "peak") + (part == 0 ? "_top" : "_bottom"));
-            if (li >= 0) g.drawImage ((part == 1) == on ? lblOn[li] : lblOff[li], layout::labels[li].r);
+            if (li >= 0) g.drawImage ((part == 1) == on && live ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
     }
     // footswitches : BYPASS (anneau allume = Coilmines actif), A / B / C (anneau : A eteint, B a moitie, C plein)
@@ -699,13 +700,13 @@ void CoilminesEditor::drawFacade (Graphics& g)
         g.setOpacity (jmin (1.0f, lv)); g.drawImage (fsLed[i], ledRect); g.setOpacity (1.0f);
     };
     ring (0, fsBypass, fsBypassLed, fsLevel, pressedHit.kind == hFsBypass);
-    ring (1, fsAB, fsABLed, abLevel, pressedHit.kind == hFsAB);
+    ring (1, fsAB, fsABLed, live ? abLevel : 0.0f, pressedHit.kind == hFsAB);
     {   // A / B / C : seule la lettre du jeu actif s'allume ; BYPASS s'allume quand Coilmines est actif
         const int set = jlimit (0, 2, roundToInt (proc.plain ("abc")));
         for (int k = 0; k < 3; ++k)
         {
             const int li = labelIndex (String ("abc_") + (char) ('a' + k));
-            if (li >= 0) g.drawImage (k == set ? lblOn[li] : lblOff[li], layout::labels[li].r);
+            if (li >= 0) g.drawImage (k == set && live ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
         const int lb = labelIndex ("bypass");
         if (lb >= 0) g.drawImage (proc.plain ("footswitch") > 0.5f ? lblOn[lb] : lblOff[lb], layout::labels[lb].r);
@@ -714,7 +715,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
     for (const auto& kp : layout::knobs)
     {
         auto* prm = proc.apvts.getParameter (kp.id);
-        if (prm == nullptr) continue;
+        if (prm == nullptr || ! live) continue;               // bypass : jauges eteintes
         const float v = prm->getValue();
         const bool bipolar = String (kp.id) != "morph";
         const float av = degreesToRadians (-135.0f) + v * degreesToRadians (270.0f);
@@ -751,8 +752,8 @@ void CoilminesEditor::drawFacade (Graphics& g)
             else { g.setColour (Colours::white.withAlpha (0.045f)); g.fillRect (seg); }
         }
     };
-    vu (vuL, vuIn);
-    vu (vuR, vuOut);
+    vu (vuL, live ? vuIn : 0.0f);
+    vu (vuR, live ? vuOut : 0.0f);
 }
 
 // zone d'une commande avec ses inscriptions (union du sprite et des textes allumes / eteints)
@@ -823,6 +824,11 @@ void CoilminesEditor::paint (Graphics& g)
         g.reduceClipRegion (clip);
         g.addTransform (layout::screenToReal());
         if (calOpen) drawCalibration (g); else if (pickOpen) drawPicker (g); else drawScreen (g);
+        if (! calOpen && ! pickOpen && proc.plain ("footswitch") < 0.5f)
+        {   // bypass : l'ecran s'eteint (tres sombre, encore lisible) avec la mention BYPASS
+            g.setColour (Colours::black.withAlpha (0.78f)); g.fillRect (layout::screen.expanded (40));
+            drawText (g, "BYPASS", 22.0f, layout::screen.getCentreX(), layout::screen.getCentreY(), Colour (0xff6a6a70), 0.5f, 0);
+        }
     }
     drawPresetBar (g);
     drawFacade (g);
@@ -934,7 +940,17 @@ void CoilminesEditor::timerCallback()
         askRepaintUnits (layout::presetRect.expanded (60, 4));
     }
     if (nChanged >= 1 && nChanged <= 2 && ! presetLoaded) { showStatus (watchIds[changed]); proc.markModified(); }
-    if (nChanged > 0 && pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
+    if (nChanged > 0 && pickOpen)
+    {
+        // le selecteur Pickup bouge : l'ecran de choix suit (Pickup 1 = chevalet, Pickup 2 = manche ; 1+2 garde l'emplacement edite)
+        const int pz = roundToInt (proc.plain ("position"));
+        if (pz != 1) pickPos = pz == 2 ? 1 : 0;
+        pickerSync(); askRepaintUnits (layout::mainScreen);
+    }
+    {   // bypass : toute la facade s'eteint ou se rallume
+        const bool liveNow = proc.plain ("footswitch") > 0.5f;
+        if (liveNow != lastLive) { lastLive = liveNow; repaint(); }
+    }
     if (nChanged > 0)
     {
         // commandes peintes : seulement les zones concernees
@@ -1246,6 +1262,8 @@ bool CoilminesEditor::pickupPassesFilters (int targetIdx, int mask) const
     const String t (d.type);
     const bool seven = d.strings == 7, active = d.kind != 0;
     const bool single = d.kind == 0 && (t == "SC" || t == "TB" || t == "TN" || t == "P90");
+    // la liste ne montre que les micros de l'emplacement edite : chevalet (Pickup 1) ou manche (Pickup 2)
+    if (d.pos != (pickPos == 0 ? 0 : 2)) return false;
     return ((mask & 1) == 0 || seven == (proc.plain ("fStrings") > 0.5f))
         && ((mask & 2) == 0 || single == (proc.plain ("fCoil") < 0.5f))
         && ((mask & 4) == 0 || active == (proc.plain ("fActive") > 0.5f));
@@ -1291,7 +1309,7 @@ void CoilminesEditor::pickerSync()
 Rectangle<float> CoilminesEditor::calOpenRect() const
 {
     const auto s = layout::screen;
-    return { s.getRight() - 26 - 112, s.getY() + 10, 112, 22 };
+    return { s.getRight() - 26 - 112, s.getY() + 17, 112, 22 };
 }
 
 Rectangle<float> CoilminesEditor::calCloseRect() const
