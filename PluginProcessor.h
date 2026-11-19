@@ -59,6 +59,7 @@ public:
     const juce::String getProgramName (int i) override { return getFactoryPreset (i).name; }
     void changeProgramName (int, const juce::String&) override {}
     void applyFactoryPreset (int i);
+    void applyPreset (const CoilPreset& p);      // aussi utilise par l'outil de test (jeux de micros)
     static juce::File userPresetFolder();
     juce::StringArray userPresetNames() const;
     bool saveUserPreset (const juce::String& name);
@@ -148,7 +149,6 @@ private:
     void timerCallback() override;
     void handleMidi (juce::MidiBuffer&);
     void queueParam (int learnIdx, float norm01);
-    void applyPreset (const CoilPreset& p);
     void updateModel (bool force);
     coil::Slot sourceSlot (int position) const;
     coil::Slot targetSlot (int position, int set) const;

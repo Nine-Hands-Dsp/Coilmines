@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Layout.h"
+#include "LayoutLabels.h"
 #include "NineHandsMenu.h"
 #include "NineHandsWindow.h"
 #include "NHKnob.h"
@@ -96,6 +97,7 @@ private:
     void showContextMenu (int learnIdx);
     void showPresetMenu();
     void askSavePreset();
+    void askDeletePreset (const juce::String& name);
     void toggleParam (const char* id);
     void setChoice (const char* id, int idx);
     juce::String statusText (const juce::String& id) const;
@@ -107,6 +109,8 @@ private:
     NineHandsWindow::HostLock hostLock;
     juce::Typeface::Ptr boldFace, medFace, orbFace;
     juce::Image plate, plateScaled, glass, glassScaled;           // skin rouge : plaque complete et reflets des ecrans
+    juce::Image lblOn[24], lblOff[24];
+    int labelIndex (const juce::String& id) const;
     juce::Image switchImg[5][3], btnImg[2][3], btnLed[2], fsImg[2][2], fsLed[2], arrowImg[2];
     std::unique_ptr<juce::Drawable> logo;
 
