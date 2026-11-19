@@ -20,7 +20,7 @@ namespace layout
                    .scaled (screenK).translated (mainScreen.getCentreX(), mainScreen.getCentreY());
     }
     const juce::Rectangle<float> presetRect { 390.00f, 606.66f, 395.00f, 49.00f };   // ecran « pill » des presets
-    constexpr float presetFont = 21.0f;
+    constexpr float presetFont = 16.5f;
     const juce::Rectangle<float> arrowLeft { 399.50f, 616.00f, 30.00f, 30.00f }, arrowRight { 745.50f, 616.00f, 30.00f, 30.00f };
     const juce::Rectangle<float> vuL { 110.50f, 79.00f, 22.00f, 243.00f }, vuR { 1042.50f, 79.00f, 22.00f, 243.00f };
     constexpr int vuSegments = 24; constexpr float vuPad = 4.0f;
