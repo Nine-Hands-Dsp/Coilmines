@@ -386,6 +386,45 @@ int main (int argc, char** argv)
             proc.setParamValue ("fCoil", 1.0f); proc.setParamValue ("magnet", 0.0f); proc.setParamValue ("output", 0.0f); proc.setParamValue ("chime", 0.0f);
             pump (6);
         }
+        {   // calibrage pilote par de vrais clics dans l'ecran (zones reelles apres la reduction de l'ecran du skin)
+            int bad = 0;
+            auto check = [&] (bool ok, const char* what) { if (! ok) { ++bad; std::cout << "  CALIBRATE ECHEC : " << what << std::endl; } };
+            proc.cancelProfile(); proc.calState = CoilminesProcessor::calIdle;
+            auto c0 = proc.calibration(); c0.measured[0] = c0.measured[1] = false; proc.setCalibration (c0);
+            c2->closePicker (true); pump (4);
+            c2->clickAt ("calOpen"); pump (2);            check (c2->isCalOpen(), "bouton CALIBRATE de l'ecran");
+            c2->clickAt ("pos0"); pump (1);               check (c2->calPosSel() == 0, "choix NECK");
+            c2->clickAt ("pos1"); pump (1);               check (c2->calPosSel() == 1, "choix BRIDGE");
+            for (int m : { 0, 1, 3, 2 }) { c2->clickAt ("card" + String (m)); pump (1); check (c2->calModeSel() == m, "carte de mode"); }
+            c2->clickAt ("btn0"); pump (2);               check (proc.calState.load() == CoilminesProcessor::calListening, "START");
+            const auto take = makeTake ({ 7.0, 550e3 }, 2, 77);
+            AudioBuffer<float> buf (2, bs); MidiBuffer midi;
+            for (size_t q = 0; q + bs <= take.size() && proc.calState.load() == CoilminesProcessor::calListening; q += bs)
+            {
+                buf.copyFrom (0, 0, take.data() + q, bs); buf.copyFrom (1, 0, take.data() + q, bs);
+                proc.processBlock (buf, midi);
+                if ((q / bs) % 4 == 0) pump (1);
+            }
+            for (int k = 0; k < 20 && proc.calState.load() == CoilminesProcessor::calListening; ++k) { c2->clickAt ("btn1"); pump (2); }   // NEXT STEP / FINISH
+            for (int k = 0; k < 600 && proc.calState.load() == CoilminesProcessor::calAnalysing; ++k) pump (1);
+            check (proc.calState.load() == CoilminesProcessor::calDone, "analyse du jeu (EXPERT)");
+            snap (*c2, out.getChildFile ("capture_ui_cal_result.png"));
+            c2->clickAt ("btn3"); pump (4);               check (proc.calibration().measured[1] && proc.calState.load() == CoilminesProcessor::calIdle, "KEEP");
+            c2->clickAt ("card3"); pump (1); c2->clickAt ("btn0"); pump (2);
+            check (proc.calState.load() == CoilminesProcessor::calSweeping, "START en EARBUD");
+            { AudioBuffer<float> b2 (2, bs); for (int k = 0; k < (int) (sr * 1.0) / bs; ++k) { b2.clear(); proc.processBlock (b2, midi); } }
+            pump (3);
+            c2->clickAt ("btn5"); pump (2);               check (proc.calState.load() == CoilminesProcessor::calIdle, "CANCEL du balayage");
+            c2->clickAt ("card1"); pump (1); c2->clickAt ("btn0"); pump (2);
+            c2->clickAt ("btn2"); pump (2);               check (proc.calState.load() != CoilminesProcessor::calListening, "CANCEL de l'ecoute");
+            proc.calState = CoilminesProcessor::calIdle;
+            c2->clickAt ("calClose"); pump (2);           check (! c2->isCalOpen(), "CLOSE");
+            c2->clickAt ("target"); pump (2);             check (c2->isPickOpen(), "clic sur la cible");
+            c2->clickAt ("pick2"); pump (2);              check (c2->isCalOpen() && ! c2->isPickOpen(), "CALIBRATE de l'ecran de choix");
+            c2->clickAt ("calClose"); pump (2);
+            std::cout << "CALIBRATE (clics reels) : " << (bad == 0 ? "OK" : "ECHECS " + String (bad)) << std::endl;
+            failures += bad;
+        }
         // ouverture d'une nouvelle instance : preset Default, aucun micro cible
         CoilminesProcessor fresh; fresh.setPlayConfigDetails (1, 2, sr, bs); fresh.prepareToPlay (sr, bs); pump (5);
         std::unique_ptr<AudioProcessorEditor> ed3 (fresh.createEditor());

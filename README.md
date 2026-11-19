@@ -77,6 +77,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.8.2** : calibrage revérifié par de vrais clics dans l'écran du nouveau skin (CALIBRATE, NECK / BRIDGE, modes, START, NEXT STEP, KEEP, EARBUD, CANCEL, CLOSE) ; profil par le jeu plus fiable : stabilité mesurée sur quatre partages des notes (un bon profil EXPERT n'est plus refusé), micros très amortis acceptés quand l'ajustement est bon, messages adaptés au mode.
 - **1.8.1** : retours de l'auto-analyse : halo des footswitches et des boutons façon Octopus, LED sous la lettre du jeu A / B / C, jauges ± depuis le centre, graduations dans le disque (OUTPUT en dB), VU-mètres sans fond peint, filtres qui ne vident plus la liste, liste resynchronisée quand on bouge un filtre, sélecteurs cliquables sur leurs inscriptions et à faire glisser, écran blanc et rouge.
 - **1.8.0** : nouvelle façade rouge pailletée (plaque, sprites des potards, sélecteurs, boutons et footswitches, écran des presets, VU-mètres) ; trois jeux A / B / C ; sélecteurs 6 / 7 cordes, simple / humbucker, passif / actif qui filtrent l'écran de choix des micros.
 - **1.7.0** : choix du micro cible sur un écran séparé (marques / modèles) à la place du tambour ; bouton CALIBRATE dans l'écran, la touche CAL quitte la façade.

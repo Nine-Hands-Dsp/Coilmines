@@ -1030,8 +1030,28 @@ void CoilminesEditor::setChoice (const char* id, int idx)
 void CoilminesEditor::mouseDown (const MouseEvent& e)
 {
     const auto u = e.position / unitScale();
+    if (e.mods.isPopupMenu()) { showContextMenu (learnIndexForHit (hitAt (u))); return; }
+    pressAt (u);
+}
+
+// outil de test : zones cliquables reelles (unites de la facade) et clic simule
+Rectangle<float> CoilminesEditor::debugRect (const String& n) const
+{
+    const auto s = layout::screen;
+    Rectangle<float> v;
+    if (n == "calOpen") v = calOpenRect();
+    else if (n == "calClose") v = calCloseRect();
+    else if (n.startsWith ("card")) v = profCardRect (n.getTrailingIntValue());
+    else if (n.startsWith ("btn")) v = profButtonRect (n.getTrailingIntValue());
+    else if (n.startsWith ("pos")) v = { s.getX() + 26 + 66 + n.getTrailingIntValue() * 92.0f, s.getY() + 64, 84, 24 };
+    else if (n == "target") v = { layout::frameW * 0.5f + 10, s.getY() + 30, s.getRight() - layout::frameW * 0.5f - 20, 34 };
+    else if (n.startsWith ("pick")) v = pickRect (n.getTrailingIntValue());
+    return v.transformedBy (layout::screenToReal());
+}
+
+void CoilminesEditor::pressAt (Point<float> u)
+{
     const auto h = hitAt (u);
-    if (e.mods.isPopupMenu()) { showContextMenu (learnIndexForHit (h)); return; }
     if (statusAlpha > 0.0f && layout::presetRect.contains (u)) statusUntil = 0;
     pressedHit = h;
     switch (h.kind)

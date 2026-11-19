@@ -161,8 +161,7 @@ public:
         // spectre median des attaques (toutes, paires, impaires)
         std::vector<double> md, mdE, mdO; std::vector<int> cnt, c2;
         medianSpectrum (noise, 0, md, cnt);
-        medianSpectrum (noise, 2, mdE, c2);
-        medianSpectrum (noise, 3, mdO, c2);
+
         std::vector<double> fv (fq.begin(), fq.end());
         r.rawFreqs = fv; r.rawDb = md;
         const int need = std::max (5, (int) (0.35 * (double) attacks.size()));
@@ -174,16 +173,25 @@ public:
         GuitarSetup g = gIn; g.boostCeilHz = 20000.0;
         const Fitter fit { Rdc, g, srcDef };
         const auto best = fit.run (fv, md, fitIdx);
-        const auto even = fit.run (fv, mdE, fitIdx), odd = fit.run (fv, mdO, fitIdx);
         const auto fitted = fit.coilFor (best.p);
         r.fitDb = best.rms; r.L = fitted.L; r.C = fit.Ctot(); r.Rp = fitted.Rp; r.slope = best.p[3];
         r.peakHz = fit.peakOf (fitted);
-        {   // stabilite : ecart maximal (dB) entre les reponses ajustees sur les attaques paires et impaires
-            const auto ce = fit.coilFor (even.p), co = fit.coilFor (odd.p);
-            const double re = fit.pickupDb (ce, 500.0), ro = fit.pickupDb (co, 500.0);
-            double worst = 0;
-            for (double f = 300; f < std::min (8000.0, r.ceilHz); f *= 1.05) worst = std::max (worst, std::abs ((fit.pickupDb (ce, f) - re) - (fit.pickupDb (co, f) - ro)));
-            r.stability = worst;
+        {   // stabilite : ecart maximal (dB) entre les reponses ajustees sur deux moities des attaques ;
+            // mediane sur quatre partages (pair / impair, par paires, deux tirages) : une moitie malchanceuse ne fait plus echouer un bon profil
+            std::vector<double> worsts;
+            for (int k = 0; k < 4; ++k)
+            {
+                medianSpectrum (noise, 2 + 2 * k, mdE, c2);
+                medianSpectrum (noise, 3 + 2 * k, mdO, c2);
+                const auto even = fit.run (fv, mdE, fitIdx), odd = fit.run (fv, mdO, fitIdx);
+                const auto ce = fit.coilFor (even.p), co = fit.coilFor (odd.p);
+                const double re = fit.pickupDb (ce, 500.0), ro = fit.pickupDb (co, 500.0);
+                double worst = 0;
+                for (double f = 300; f < std::min (8000.0, r.ceilHz); f *= 1.05) worst = std::max (worst, std::abs ((fit.pickupDb (ce, f) - re) - (fit.pickupDb (co, f) - ro)));
+                worsts.push_back (worst);
+            }
+            std::sort (worsts.begin(), worsts.end());
+            r.stability = 0.5 * (worsts[1] + worsts[2]);
         }
 
         // reponse deduite (jeu - pente) et modele, ramenes a 0 dB a 500 Hz
@@ -198,6 +206,8 @@ public:
         const bool seesPeak = r.ceilHz > 1.15 * r.peakHz;
         if (r.fitDb < 1.5 && r.stability < 2.0 && r.attacks >= 30 && r.ceilHz > 1.5 * r.peakHz) r.confidence = 2;
         else if (r.fitDb < 2.5 && r.stability < 4.0 && r.attacks >= 12 && seesPeak) r.confidence = 1;
+        // micro a resonance tres amortie (pertes elevees) : les moities hesitent sur Rp alors que l'ajustement complet est bon
+        else if (r.fitDb < 1.5 && r.stability < 5.0 && r.attacks >= 30 && seesPeak) r.confidence = 1;
         else r.confidence = 0;
         if (mode == 0) r.confidence = std::min (r.confidence, 1);      // QUICK : estimation rapide, jamais « haute »
         {   // resonance collee a la borne basse : la DI est plus sombre que n'importe quel micro de cette DCR sous 500 k / 1 M
@@ -208,7 +218,8 @@ public:
         r.ok = r.confidence >= 1;
         r.message = r.ok ? juce::String ("PROFILED")
                          : (! seesPeak ? juce::String ("TOO MUCH NOISE : THE PICKUP PEAK IS HIDDEN")
-                                       : (r.stability >= 4.0 ? juce::String ("UNSTABLE RESULT : TRY STANDARD OR EXPERT") : juce::String ("NOT ENOUGH NOTES : TRY STANDARD OR EXPERT")));
+                                       : (r.stability >= 4.0 ? juce::String (mode == 2 ? "UNSTABLE RESULT : PLAY AGAIN WITH STEADY PICKING, OR TRY EARBUD" : "UNSTABLE RESULT : TRY EXPERT OR EARBUD")
+                                                            : juce::String (mode == 2 ? "NOT ENOUGH NOTES : PLAY EACH STEP AGAIN" : "NOT ENOUGH NOTES : TRY STANDARD OR EXPERT")));
         return r;
     }
 
@@ -276,8 +287,13 @@ private:
         std::vector<std::vector<float>> col ((size_t) NB);
         for (size_t a = 0; a < attacks.size(); ++a)
         {
-            if (which == 2 && (a % 2) != 0) continue;
-            if (which == 3 && (a % 2) != 1) continue;
+            if (which >= 2)
+            {   // moitie d'un partage : k = 0 attaques paires / impaires, 1 par paires, 2 et 3 tirages pseudo-aleatoires
+                const int k = (which - 2) / 2, side = (which - 2) % 2;
+                const unsigned hsh = (unsigned) a * 2654435761u + (unsigned) k * 40503u;
+                const int grp = k == 0 ? (int) (a % 2) : k == 1 ? (int) ((a / 2) % 2) : (int) ((hsh >> 13) & 1u);
+                if (grp != side) continue;
+            }
             const auto& p = attacks[a];
             Bands d {}; bool ok[NB] {};
             double ref = 0; int nref = 0;
