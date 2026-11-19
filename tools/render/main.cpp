@@ -375,7 +375,7 @@ int main (int argc, char** argv)
             proc.applyFactoryPreset (12); proc.setParamValue ("position", 2.0f);
             proc.setParamValue ("abc", 2.0f); proc.setParamValue ("match", 1.0f); proc.setParamValue ("footswitch", 0.0f);
             proc.setParamValue ("magnet", 40.0f); proc.setParamValue ("output", -6.0f); proc.setParamValue ("chime", -100.0f);
-            proc.setParamValue ("fStrings", 0.0f); proc.setParamValue ("fCoil", 0.0f); proc.setParamValue ("fActive", 0.0f);
+            proc.setParamValue ("fStrings", 0.0f); proc.setParamValue ("fCoil", 0.0f); proc.setParamValue ("fActive", 0.0f); proc.setParamValue ("fOn", 1.0f);
             pump (14);
             snap (*c2, out.getChildFile ("capture_states.png"));
             proc.setParamValue ("fStrings", 1.0f);           // 7 cordes + simple : filtre des cordes relache
@@ -383,7 +383,7 @@ int main (int argc, char** argv)
             snap (*c2, out.getChildFile ("capture_picker_single.png"));
             c2->closePicker (true);
             proc.setParamValue ("abc", 0.0f); proc.setParamValue ("match", 0.0f); proc.setParamValue ("footswitch", 1.0f);
-            proc.setParamValue ("fCoil", 1.0f); proc.setParamValue ("magnet", 0.0f); proc.setParamValue ("output", 0.0f); proc.setParamValue ("chime", 0.0f);
+            proc.setParamValue ("fCoil", 1.0f); proc.setParamValue ("fOn", 0.0f); proc.setParamValue ("magnet", 0.0f); proc.setParamValue ("output", 0.0f); proc.setParamValue ("chime", 0.0f);
             pump (6);
         }
         {   // calibrage pilote par de vrais clics dans l'ecran (zones reelles apres la reduction de l'ecran du skin)
@@ -422,6 +422,22 @@ int main (int argc, char** argv)
             c2->clickAt ("target"); pump (2);             check (c2->isPickOpen(), "clic sur la cible");
             c2->clickAt ("pick2"); pump (2);              check (c2->isCalOpen() && ! c2->isPickOpen(), "CALIBRATE de l'ecran de choix");
             c2->clickAt ("calClose"); pump (2);
+            {   // vrai evenement souris (comme l'hote) sur le nom du micro cible : l'ecran de choix doit s'ouvrir
+                const float us = (float) c2->getHeight() / 900.0f;
+                const auto pt = c2->debugRect ("target").getCentre() * us;
+                auto src = Desktop::getInstance().getMainMouseSource();
+                const MouseEvent me (src, pt, ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, c2, c2, Time::getCurrentTime(), pt, Time::getCurrentTime(), 1, false);
+                c2->mouseDown (me); c2->mouseUp (me); pump (3);
+                check (c2->isPickOpen(), "vrai clic souris sur la cible");
+                snap (*c2, out.getChildFile ("capture_ui_picker_click.png"));
+                c2->closePicker (true); pump (2);
+                // selecteurs pendant le fondu de la ligne d'etat (bug : sprites transparents)
+                proc.setParamValue ("morph", 120.0f); pump (3);
+                for (int k = 0; k < 40; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                c2->repaint(); pump (1);
+                snap (*c2, out.getChildFile ("capture_ui_status_fade.png"));
+                proc.setParamValue ("morph", 100.0f); pump (3);
+            }
             std::cout << "CALIBRATE (clics reels) : " << (bad == 0 ? "OK" : "ECHECS " + String (bad)) << std::endl;
             failures += bad;
         }

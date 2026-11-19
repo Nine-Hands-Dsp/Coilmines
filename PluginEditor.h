@@ -30,7 +30,7 @@ public:
     static constexpr float baseW = layout::frameW, baseH = layout::frameH;
     static constexpr int defaultH = 495, maxH = 1114;          // format double : 60 % = 495 (minimum), 100 % = 743, jusqu'a 150 %
     static constexpr int numSizes = 3;
-    static constexpr int numWatch = 21;
+    static constexpr int numWatch = 22;
     static int sizeHeight (int idx);
     void setScaledHeight (int h);
     void forceRenderScale (float sc) { forcedScale = sc; rebuildCaches (sc); }
@@ -55,7 +55,7 @@ public:
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
                    hCalGuitar, hCalSaveAs, hCalKeepAs, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose,
-                   hCalOpen, hSwitch, hPickSet, hPickPos, hPickBrand, hPickModel, hPickCancel, hPickSelect };
+                   hCalOpen, hSwitch, hPickAll, hPickSet, hPickPos, hPickBrand, hPickModel, hPickCancel, hPickSelect };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;

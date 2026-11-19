@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.8.2"
+VERSION = "1.8.3"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -175,13 +175,13 @@ def story():
     f.append(P("Sélecteur sur 1+2 avec deux Fishman Fluence au jeu B : la courbe montre la correction du jeu actif et celles des deux autres jeux.", "small"))
     f += bullets(["<b>Trois jeux</b> : les jeux A, B et C ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B / C</b> passe de l'un à l'autre (en MIDI aussi) : choisissez trois micros, écoutez-les en basculant, et gardez celui que vous préférez en laissant le footswitch dessus. Le jeu C est vide (None : guitare brute) dans les presets d'usine.",
                   "<b>Clic sur le nom de la cible</b> : l'écran de choix s'ouvre (image ci-dessous).",
-                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste). Un filtre qui viderait la liste est ignoré et s'affiche en rouge (ex. <i>ANY STRINGS</i> : il n'existe pas de simple bobinage 7 cordes).",
+                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste). Les filtres s'appliquent dès qu'on bouge l'un de ces sélecteurs ; le bouton <b>ALL PICKUPS</b> de l'écran de choix les coupe et montre tous les micros (c'est l'état à l'ouverture). Un filtre qui viderait la liste est ignoré et s'affiche en rouge (ex. <i>ANY STRINGS</i> : il n'existe pas de simple bobinage 7 cordes).",
                   "<b>Clic droit sur la façade</b> : les six emplacements (Set A / B / C, bridge / neck), micros rangés par marque, avec <b>None</b> en tête.",
                   "<b>Preset Default</b> : Coilmines s'ouvre sans micro cible, la guitare passe brute (écran : <i>NO TARGET (SOURCE)</i>). Choisissez ensuite un micro ou un preset.",
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
                   "<b>Voice 1 / 2 / 3</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; le sélecteur est sans effet sur les autres micros."])
     f.append(Table([[[P("<b>Écran de choix du micro</b>"), P("En haut : le jeu <b>A</b>, <b>B</b> ou <b>C</b> (il devient le jeu actif, pour entendre ce que vous choisissez) et l'emplacement <b>NECK</b> ou <b>BRIDGE</b> ; il s'ouvre sur le micro de la position en cours (chevalet en BOTH) du jeu actif."),
-                       P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place ; seuls les micros qui passent les trois filtres de la façade sont listés. À droite les <b>modèles</b> de la marque, avec en bout de ligne <b>7</b> (version 7 cordes) et <b>B</b> ou <b>N</b> (conçu pour le chevalet ou le manche) ; molette pour faire défiler."),
+                       P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place ; seuls les micros qui passent les trois filtres de la façade sont listés. À droite les <b>modèles</b> de la marque, avec en bout de ligne la position pour laquelle il est conçu (<b>BRIDGE</b>, <b>NECK</b>, <b>MIDDLE</b>), son type (<b>HB</b>, <b>SC</b>, <b>TELE</b>, <b>P-90</b>, <b>WR</b>, <b>EMG</b>, <b>FLUENCE</b>) et <b>7 STR</b> pour les versions 7 cordes ; molette pour faire défiler."),
                        P("Un clic sur un modèle le fait entendre aussitôt ; la ligne du bas donne sa fiche (type, position, résistance, inductance). <b>SELECT</b> (ou double-clic) valide, <b>CANCEL</b> remet les micros d'avant. <b>CALIBRATE</b> ouvre le calibrage.")],
                       img("picker.png", 84 * mm)]], colWidths=[W - 88 * mm, 88 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(PageBreak())
