@@ -5,7 +5,7 @@
 using namespace juce;
 
 //==============================================================================
-// Presets d'usine : jeux A / B (chevalet, manche)
+// Presets d'usine : jeux A / B (chevalet, manche) ; le jeu C est vide (None : guitare brute) pour comparer
 //==============================================================================
 static const CoilPreset factoryPresets[] =
 {
@@ -56,7 +56,7 @@ String CoilminesProcessor::pickupLabel (int c, bool withPos)
 int CoilminesProcessor::targetIndexOf (const char* id)
 {
     const auto& l = targetList();
-    if (String (id) == "NONE") return noneIndex();
+    if (id == nullptr || String (id) == "NONE") return noneIndex();
     for (int i = 0; i < l.size(); ++i) if (String (coil::pickups[l[i]].id) == id) return i;
     return 0;
 }
@@ -77,7 +77,7 @@ const CoilminesProcessor::LearnDef& CoilminesProcessor::learnDef (int i)
         { "voice",      "Voice",          learnSelector },
         { "match",      "Match Level",    learnToggle },
         { "peak",       "Peak Protect",   learnToggle },
-        { "setB",       "A / B",          learnFootswitch },
+        { "abc",        "A / B / C",      learnFootswitch },
         { "footswitch", "Bypass",         learnFootswitch },
         { "aBridge",    "Target A Bridge",learnSelector },
     };
@@ -114,7 +114,13 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
     ch ("aNeck",   "Target A Neck",   targets, targetIndexOf (d.aNeck));
     ch ("bBridge", "Target B Bridge", targets, targetIndexOf (d.bBridge));
     ch ("bNeck",   "Target B Neck",   targets, targetIndexOf (d.bNeck));
-    bl ("setB", "A / B", false);
+    ch ("cBridge", "Target C Bridge", targets, noneIndex());
+    ch ("cNeck",   "Target C Neck",   targets, noneIndex());
+    ch ("abc", "A / B / C", { "A", "B", "C" }, 0);
+    // selecteurs de la facade qui filtrent la liste des micros dans l'ecran de choix
+    ch ("fStrings", "Filter Strings", { "6 strings", "7 strings" }, 1);
+    ch ("fCoil",    "Filter Coil",    { "Single coil", "Humbucker" }, 1);
+    ch ("fActive",  "Filter Electronics", { "Passive", "Active" }, 0);
     ch ("voice", "Voice", { "1", "2", "3" }, d.voice);
     fl ("morph",  "Morph",  { 0.0f, 200.0f, 0.01f }, d.morph, pct);     // > 100 % : caractere du micro cible intensifie
     fl ("magnet", "Magnet", { -100.0f, 100.0f, 0.01f }, d.magnet, spct);
@@ -128,9 +134,9 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
     return { p.begin(), p.end() };
 }
 
-static const char* const rawIds[] = { "position", "aBridge", "aNeck", "bBridge", "bNeck", "setB", "voice", "morph", "magnet", "body", "chime", "output",
+static const char* const rawIds[] = { "position", "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck", "abc", "voice", "morph", "magnet", "body", "chime", "output",
                                       "match", "peak", "footswitch", "midiFsMode" };
-enum { rPos, rAB, rAN, rBB, rBN, rSetB, rVoice, rMorph, rMagnet, rBody, rChime, rOut, rMatch, rPeak, rFs, rMidiFs, numRaw };
+enum { rPos, rAB, rAN, rBB, rBN, rCB, rCN, rSet, rVoice, rMorph, rMagnet, rBody, rChime, rOut, rMatch, rPeak, rFs, rMidiFs, numRaw };
 
 CoilminesProcessor::CoilminesProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
@@ -223,12 +229,13 @@ coil::Slot CoilminesProcessor::sourceSlot (int position) const
     return s;
 }
 
-coil::Slot CoilminesProcessor::targetSlot (int position, bool setB) const
+coil::Slot CoilminesProcessor::targetSlot (int position, int set) const
 {
     const auto& l = targetList();
     // -1 : aucun micro cible (None) -> le micro d'origine reste a sa place
     auto pick = [&] (int rawIdx) { const int i = roundToInt (raw[rawIdx]->load()); return i >= l.size() ? -1 : l[jlimit (0, l.size() - 1, i)]; };
-    const int bridge = pick (setB ? rBB : rAB), neck = pick (setB ? rBN : rAN);
+    set = jlimit (0, 2, set);
+    const int bridge = pick (set == 2 ? rCB : set == 1 ? rBB : rAB), neck = pick (set == 2 ? rCN : set == 1 ? rBN : rAN);
     const auto src = sourceSlot (position);
     coil::Slot s; s.voice = roundToInt (raw[rVoice]->load());
     auto put = [&] (int i, int c)
@@ -244,7 +251,7 @@ coil::Slot CoilminesProcessor::targetSlot (int position, bool setB) const
 void CoilminesProcessor::updateModel (bool force)
 {
     const int position = jlimit (0, 2, roundToInt (raw[rPos]->load()));
-    const bool setB = raw[rSetB]->load() > 0.5f;
+    const int set = jlimit (0, 2, roundToInt (raw[rSet]->load()));
     coil::Shape sh;
     sh.morph = raw[rMorph]->load() * 0.01f;
     sh.bodyDb = raw[rBody]->load() * 0.06f;           // +/- 6 dB
@@ -255,8 +262,8 @@ void CoilminesProcessor::updateModel (bool force)
     nlTarget = jmax (0.0f, raw[rMagnet]->load() * 0.0025f);
 
     String key;
-    key << position << "|" << (int) setB;
-    for (int i : { rAB, rAN, rBB, rBN, rVoice }) key << "|" << roundToInt (raw[i]->load());
+    key << position << "|" << set;
+    for (int i : { rAB, rAN, rBB, rBN, rCB, rCN, rVoice }) key << "|" << roundToInt (raw[i]->load());
     key << "|" << String (sh.morph, 3) << "|" << String (sh.bodyDb, 2) << "|" << String (sh.chimeDb, 2) << "|" << String (sh.magnetDb, 2)
         << "|" << String (sh.outputDb, 2) << "|" << (int) sh.matchLevel << "|" << calRevision << "|" << sr;
     const double now = Time::getMillisecondCounterHiRes();
@@ -264,7 +271,7 @@ void CoilminesProcessor::updateModel (bool force)
     modelKey = key; lastModelMs = now;
 
     const auto g = guitarSetup (position);
-    const auto src = sourceSlot (position), dst = targetSlot (position, setB), dstOther = targetSlot (position, ! setB);
+    const auto src = sourceSlot (position), dst = targetSlot (position, set), dstOther = targetSlot (position, (set + 1) % 3), dstOther2 = targetSlot (position, (set + 2) % 3);
     auto ir = designer.design ([&] (double f)
     {
         double db = coil::morphDb (coil::correctionDb (src, dst, g, f), sh.morph);
@@ -278,7 +285,9 @@ void CoilminesProcessor::updateModel (bool force)
     conv.loadImpulseResponse (std::move (ir), sr, dsp::Convolution::Stereo::no, dsp::Convolution::Trim::no, dsp::Convolution::Normalise::no);
 
     const auto other = coil::fullCurve (src, dstOther, g, sh, freqs);
-    disp.freqs = freqs; disp.db = cur.db; disp.dbOther = other.db;
+    const auto other2 = coil::fullCurve (src, dstOther2, g, sh, freqs);
+    disp.freqs = freqs; disp.db = cur.db; disp.dbOther = other.db; disp.dbOther2 = other2.db;
+    disp.set = set;
     const auto c = calibration();
     const int p = position == 2 ? 1 : 0;
     disp.source = c.name + String::fromUTF8 (position == 1 ? "  \xc2\xb7  BOTH" : (position == 2 ? "  \xc2\xb7  BRIDGE" : "  \xc2\xb7  NECK"));
@@ -292,7 +301,7 @@ void CoilminesProcessor::updateModel (bool force)
         if (s.n == 2) return String (s.defs[1]->model) + " + " + String (s.defs[0]->model);
         return String (s.defs[0]->brand) + " " + String (s.defs[0]->model);
     };
-    disp.target = name (dst); disp.other = name (dstOther);
+    disp.target = name (dst); disp.other = name (dstOther); disp.other2 = name (dstOther2);
     disp.position = position == 2 ? "BRIDGE" : position == 1 ? "BOTH" : "NECK";
     disp.voiceUsed = false;
     for (int i = 0; i < dst.n; ++i) if (dst.defs[i] != nullptr && dst.defs[i]->kind == 2) disp.voiceUsed = true;
@@ -602,7 +611,13 @@ void CoilminesProcessor::handleMidi (MidiBuffer& midi)
                 {
                     int& prev = prevCC[ctl];
                     const float cur = pendingSet[ctl].load() ? pendingValue[ctl].load() : learnParam[ctl]->getValue();
-                    if (latching)                   queueParam (ctl, v >= 64 ? 1.0f : 0.0f);
+                    if (String (d.id) == "abc")
+                    {
+                        // A / B / C : chaque appui passe au jeu suivant (bascule : chaque changement 127 / 0 ; momentane : chaque appui)
+                        if ((latching && (v >= 64) != (prev >= 64)) || (! latching && v >= 64 && prev < 64))
+                            queueParam (ctl, (float) ((roundToInt (cur * 2.0f) + 1) % 3) / 2.0f);
+                    }
+                    else if (latching)              queueParam (ctl, v >= 64 ? 1.0f : 0.0f);
                     else if (v >= 64 && prev < 64)  queueParam (ctl, cur > 0.5f ? 0.0f : 1.0f);
                     prev = v;
                 }
@@ -712,6 +727,7 @@ void CoilminesProcessor::applyPreset (const CoilPreset& p)
 {
     setParamValue ("aBridge", (float) targetIndexOf (p.aBridge)); setParamValue ("aNeck", (float) targetIndexOf (p.aNeck));
     setParamValue ("bBridge", (float) targetIndexOf (p.bBridge)); setParamValue ("bNeck", (float) targetIndexOf (p.bNeck));
+    setParamValue ("cBridge", (float) targetIndexOf (p.cBridge)); setParamValue ("cNeck", (float) targetIndexOf (p.cNeck));
     setParamValue ("voice", (float) p.voice); setParamValue ("morph", p.morph); setParamValue ("magnet", p.magnet);
     setParamValue ("body", p.body); setParamValue ("chime", p.chime); setParamValue ("output", p.output);
     setParamValue ("match", p.match ? 1.0f : 0.0f);
@@ -745,7 +761,7 @@ StringArray CoilminesProcessor::userPresetNames() const
     return names;
 }
 
-static const char* const presetParamIds[] = { "aBridge", "aNeck", "bBridge", "bNeck", "voice", "morph", "magnet", "body", "chime", "output", "match", "peak" };
+static const char* const presetParamIds[] = { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck", "voice", "morph", "magnet", "body", "chime", "output", "match", "peak" };
 
 bool CoilminesProcessor::saveUserPreset (const String& nameIn)
 {

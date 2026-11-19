@@ -368,7 +368,7 @@ int main (int argc, char** argv)
             proc.setParamValue ("aBridge", (float) keep);
             pump (4);
         }
-        proc.setParamValue ("setB", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
+        proc.setParamValue ("abc", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
         pump (12);
         snap (*c2, out.getChildFile ("capture_fluence_both.png"));
         // ouverture d'une nouvelle instance : preset Default, aucun micro cible

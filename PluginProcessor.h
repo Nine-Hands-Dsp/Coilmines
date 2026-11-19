@@ -18,6 +18,7 @@ struct CoilPreset
     const char* name;
     const char* aBridge; const char* aNeck; const char* bBridge; const char* bNeck;
     int voice; float morph, magnet, body, chime, output; bool match;
+    const char* cBridge = nullptr; const char* cNeck = nullptr;   // jeu C (None par defaut)
 };
 
 class CoilminesProcessor : public juce::AudioProcessor, private juce::Timer
@@ -91,8 +92,9 @@ public:
     std::atomic<int> uiSizeIdx { -1 }, uiHeight { 0 };
     struct Display
     {
-        std::vector<double> freqs, db, dbOther;     // courbe active, courbe de l'autre jeu (pointilles)
-        juce::String source, target, other, position, sourceState;
+        std::vector<double> freqs, db, dbOther, dbOther2;     // courbe active, jeux suivants (pointilles)
+        juce::String source, target, other, other2, position, sourceState;
+        int set = 0;
         bool voiceUsed = false, calibrated = false; int revision = 0;
     };
     const Display& display() const { return disp; }      // thread de messages seulement
@@ -146,7 +148,7 @@ private:
     void applyPreset (const CoilPreset& p);
     void updateModel (bool force);
     coil::Slot sourceSlot (int position) const;
-    coil::Slot targetSlot (int position, bool setB) const;
+    coil::Slot targetSlot (int position, int set) const;
     coil::GuitarSetup guitarSetup (int position = -1) const;
 
     juce::dsp::Convolution conv;
