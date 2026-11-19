@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.1** : les inscriptions des sélecteurs et des boutons s'allumaient à moitié (seule la zone de la commande était repeinte) : la zone repeinte couvre maintenant les textes.
 - **1.9.0** : Pickup 1 = chevalet, Pickup 2 = manche ; presets d'usine retirés (Default + presets utilisateur, avec Delete) ; Level Match et Peak Protect sans lumière, leurs inscriptions s'allument quand le mode est actif, comme celles des sélecteurs ; VU-mètres ambre puis rouges à la saturation ; badge PROFILED retiré, CALIBRATE à sa place, rouge puis vert une fois calibré.
 - **1.8.5** : Bare Knuckle en 7 cordes (Aftermath, Juggernaut, Nailbomb, Painkiller, Warpig, Ragnarok) et Painkiller manche ; courbe du micro choisi comparée à la tienne en bas à droite de l'écran de choix ; anciens projets et presets : « None » conservé malgré le catalogue agrandi.
 - **1.8.4** : un sélecteur filtre ouvre l'écran de choix des micros, déjà filtré ; ligne d'état réparée (elle s'effaçait aussitôt qu'un réglage marquait le preset modifié) et textes clairs pour les sélecteurs, boutons et filtres.
