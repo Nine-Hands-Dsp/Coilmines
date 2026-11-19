@@ -1261,7 +1261,7 @@ Rectangle<float> CoilminesEditor::calCloseRect() const
     return { s.getRight() - 26 - 88, s.getY() + 16, 88, 24 };
 }
 
-int CoilminesEditor::pickVisibleRows() const { return 11; }
+int CoilminesEditor::pickVisibleRows() const { return 7; }     // dessous : apercu de la courbe du micro
 
 Rectangle<float> CoilminesEditor::pickRect (int part, int i) const
 {
@@ -1445,6 +1445,36 @@ void CoilminesEditor::drawPicker (Graphics& g)
         g.drawText (none || gr.empty() ? (gr.empty() ? "No pickup matches the switches : change them below the screen."
                                                       : "No target pickup : the source guitar is heard raw.")
                                        : "Choose a brand.", pickRect (4, 4).withHeight (24), Justification::centred, false);
+    }
+    {   // apercu en bas a droite : reponse du micro choisi (trait) et de ton micro d'origine (tirets), montes dans la guitare
+        const auto area = Rectangle<float> (s.getX() + split + 15, top + 60 + 24.0f * (float) pickVisibleRows() + 8, s.getRight() - 16 - (s.getX() + split + 15), 0)
+                              .withBottom (s.getBottom() - 54);
+        g.setColour (dim2); g.drawLine (s.getX() + split, area.getY() - 4, s.getRight(), area.getY() - 4, 1.0f);
+        const auto ga = area.withTrimmedTop (16);
+        std::vector<double> fs;
+        for (int i = 0; i < 64; ++i) fs.push_back (60.0 * std::pow (16000.0 / 60.0, i / 63.0));
+        const float lo = -40.0f, hi = 8.0f;
+        auto xOf = [&] (double f) { return ga.getX() + (float) (std::log (f / 60.0) / std::log (16000.0 / 60.0)) * ga.getWidth(); };
+        auto yOf = [&] (double d) { return ga.getY() + (hi - jlimit ((double) lo, (double) hi, d)) / (hi - lo) * ga.getHeight(); };
+        for (double f : { 100.0, 1000.0, 10000.0 }) { g.setColour (dim2); g.drawLine (xOf (f), ga.getY(), xOf (f), ga.getBottom(), 1.0f); }
+        for (double d : { 0.0, -12.0, -24.0, -36.0 }) { g.setColour (d == 0.0 ? dim2.brighter (0.4f) : dim2); g.drawLine (ga.getX(), yOf (d), ga.getRight(), yOf (d), 1.0f); }
+        auto curve = [&] (const std::vector<double>& db, Colour c, bool dashed, float w)
+        {
+            Path p;
+            for (size_t i = 0; i < fs.size(); ++i) { const float x = xOf (fs[i]), y = (float) yOf (db[i]); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+            g.setColour (c);
+            if (dashed) { Path d; const float dl[] = { 5.0f, 4.0f }; PathStrokeType (w).createDashedStroke (d, p, dl, 2); g.fillPath (d); }
+            else g.strokePath (p, PathStrokeType (w, PathStrokeType::curved, PathStrokeType::rounded));
+        };
+        const int posC = pickPos == 0 ? 0 : 2;
+        curve (proc.pickupCurve (-1, posC, fs), grey, true, 1.4f);
+        if (! none) curve (proc.pickupCurve (CoilminesProcessor::targetList()[cur], posC, fs), redAcc, false, 2.0f);
+        // legende
+        g.setColour (redAcc); g.drawLine (area.getX(), area.getY() + 6, area.getX() + 14, area.getY() + 6, 2.0f);
+        const String nm = none ? String ("NO TARGET") : String (coil::pickups[CoilminesProcessor::targetList()[cur]].model).toUpperCase();
+        drawText (g, nm, 7.5f, area.getX() + 20, area.getY() + 6.5f, redAcc, 0.14f, 1);
+        for (int k = 0; k < 3; ++k) { g.setColour (grey); g.drawLine (area.getRight() - 96 + k * 6.0f, area.getY() + 6, area.getRight() - 92 + k * 6.0f, area.getY() + 6, 1.4f); }
+        drawText (g, "YOUR PICKUP", 7.5f, area.getRight(), area.getY() + 6.5f, grey, 0.14f, 2);
     }
     // pied : micro choisi + CANCEL / SELECT
     const float x0 = s.getX() + 20;

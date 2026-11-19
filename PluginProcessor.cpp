@@ -53,6 +53,11 @@ String CoilminesProcessor::pickupLabel (int c, bool withPos)
     return s;
 }
 
+int CoilminesProcessor::migrateTargetIndex (int idx, int oldSize)
+{
+    return (oldSize != targetList().size() && idx >= oldSize) ? noneIndex() : idx;
+}
+
 int CoilminesProcessor::targetIndexOf (const char* id)
 {
     const auto& l = targetList();
@@ -307,6 +312,19 @@ void CoilminesProcessor::updateModel (bool force)
     disp.voiceUsed = false;
     for (int i = 0; i < dst.n; ++i) if (dst.defs[i] != nullptr && dst.defs[i]->kind == 2) disp.voiceUsed = true;
     ++disp.revision;
+}
+
+std::vector<double> CoilminesProcessor::pickupCurve (int c, int position, const std::vector<double>& freqs) const
+{
+    const auto g = guitarSetup (position);
+    coil::Slot sl;
+    if (c < 0) sl = sourceSlot (position == 0 ? 0 : 2);
+    else { sl.n = 1; sl.defs[0] = &coil::pickups[c]; sl.coils[0] = coil::fromDef (coil::pickups[c]); sl.voice = roundToInt (raw[rVoice]->load()); }
+    auto db = [&] (double f) { return 20.0 * std::log10 (std::abs (sl.H (g, f)) * std::max (1.0e-4, std::abs (sl.A (g, f))) + 1e-12) + coil::sparkleDb (sl, f); };
+    const double ref = db (500.0);
+    std::vector<double> out;
+    for (double f : freqs) out.push_back (db (f) - ref);
+    return out;
 }
 
 // Anti-gel : jamais d'appel a l'hote depuis le thread audio ; modele recalcule ici (thread de messages)
@@ -772,6 +790,7 @@ bool CoilminesProcessor::saveUserPreset (const String& nameIn)
     XmlElement x ("CoilminesPreset");
     x.setAttribute ("name", name);
     for (auto* id : presetParamIds) x.setAttribute (id, (double) plain (id));
+    x.setAttribute ("catalogTargets", targetList().size());
     const bool ok = x.writeTo (dir.getChildFile (name + ".preset"));
     if (ok) setName (name, -1);
     return ok;
@@ -781,7 +800,15 @@ bool CoilminesProcessor::loadUserPreset (const String& name)
 {
     auto x = XmlDocument::parse (userPresetFolder().getChildFile (name + ".preset"));
     if (x == nullptr) return false;
-    for (auto* id : presetParamIds) if (x->hasAttribute (id)) setParamValue (id, (float) x->getDoubleAttribute (id));
+    // catalogue agrandi depuis l'enregistrement : l'ancien index « None » (= ancienne taille) redevient None
+    const int oldSize = x->getIntAttribute ("catalogTargets", 57);
+    for (auto* id : presetParamIds)
+        if (x->hasAttribute (id))
+        {
+            float v = (float) x->getDoubleAttribute (id);
+            if (String (id).endsWith ("Bridge") || String (id).endsWith ("Neck")) v = (float) migrateTargetIndex ((int) std::lround (v), oldSize);
+            setParamValue (id, v);
+        }
     setName (name, -1);
     return true;
 }
@@ -812,6 +839,7 @@ void CoilminesProcessor::getStateInformation (MemoryBlock& dest)
     state.setProperty ("presetModified", modified.load(), nullptr);
     state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
     state.setProperty ("guitar", guitarName(), nullptr);
+    state.setProperty ("catalogTargets", targetList().size(), nullptr);
     for (int i = 0; i < numLearn; ++i) state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
@@ -825,6 +853,15 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
             for (int i = 0; i < numLearn; ++i) ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + learnDef (i).id, -1)));
             uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
             apvts.replaceState (state);
+            {   // catalogue agrandi (ex. Bare Knuckle 7 cordes en 1.8.5) : les micros ajoutes sont en fin de liste,
+                // seul l'ancien « None » (index = ancienne taille) doit etre remis a None
+                const int oldSize = (int) state.getProperty ("catalogTargets", 57);
+                for (auto* id : { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck" })
+                {
+                    const int v = roundToInt (plain (id)), m = migrateTargetIndex (v, oldSize);
+                    if (m != v) setParamValue (id, (float) m);
+                }
+            }
             setName (state.getProperty ("presetName", "Default").toString(), (int) state.getProperty ("presetFactory", 0));
             modified = (bool) state.getProperty ("presetModified", false);
             // guitare du projet : rechargee si elle est enregistree et differente de la guitare active

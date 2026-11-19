@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.8.4"
+VERSION = "1.8.5"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -182,7 +182,7 @@ def story():
                   "<b>Voice 1 / 2 / 3</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; le sélecteur est sans effet sur les autres micros."])
     f.append(Table([[[P("<b>Écran de choix du micro</b>"), P("En haut : le jeu <b>A</b>, <b>B</b> ou <b>C</b> (il devient le jeu actif, pour entendre ce que vous choisissez) et l'emplacement <b>NECK</b> ou <b>BRIDGE</b> ; il s'ouvre sur le micro de la position en cours (chevalet en BOTH) du jeu actif."),
                        P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place ; seuls les micros qui passent les trois filtres de la façade sont listés. À droite les <b>modèles</b> de la marque, avec en bout de ligne la position pour laquelle il est conçu (<b>BRIDGE</b>, <b>NECK</b>, <b>MIDDLE</b>), son type (<b>HB</b>, <b>SC</b>, <b>TELE</b>, <b>P-90</b>, <b>WR</b>, <b>EMG</b>, <b>FLUENCE</b>) et <b>7 STR</b> pour les versions 7 cordes ; molette pour faire défiler."),
-                       P("Un clic sur un modèle le fait entendre aussitôt ; la ligne du bas donne sa fiche (type, position, résistance, inductance). <b>SELECT</b> (ou double-clic) valide, <b>CANCEL</b> remet les micros d'avant. <b>CALIBRATE</b> ouvre le calibrage.")],
+                       P("Un clic sur un modèle le fait entendre aussitôt ; en bas à droite, sa courbe (trait rouge) se compare à celle de ton micro (tirets), montés dans ta guitare ; la ligne du bas donne sa fiche (type, position, résistance, inductance). <b>SELECT</b> (ou double-clic) valide, <b>CANCEL</b> remet les micros d'avant. <b>CALIBRATE</b> ouvre le calibrage.")],
                       img("picker.png", 84 * mm)]], colWidths=[W - 88 * mm, 88 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(PageBreak())
     f.append(P("6. Réglages", "h1"))
@@ -260,7 +260,7 @@ def story():
     tech = [["Format", "VST3 (Windows 64 bits, macOS universel Apple Silicon + Intel)"], ["Canaux", "entrée mono ou stéréo, sortie stéréo (ou mono)"],
             ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
             ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
-            ["Micros", "57 micros cibles + le micro d'origine ; 15 presets d'usine (dont Default, sans micro cible)"],
+            ["Micros", "68 micros cibles + le micro d'origine ; 15 presets d'usine (dont Default, sans micro cible)"],
             ["Profil", "par le jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes, plafond de bruit ; EARBUD : balayage 20 Hz – 20 kHz par une oreillette posée sur le micro ; guitares enregistrées par nom ; aucune mesure au multimètre"],
             ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change 1-15"],
             ["Fenêtre", "60 % (taille minimale) / 75 % / 100 %, jusqu'à 150 % ; Glow 25 à 100 % ; anti-gel v2 sous Windows"]]

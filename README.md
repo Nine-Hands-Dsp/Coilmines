@@ -1,6 +1,6 @@
 # Coilmines
 
-**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 58 modèles chiffrés (Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson, Fender). Le bouton **CALIBRATE**, dans l'écran, écoute la guitare qui entre et en fait le **profil** du micro d'origine, pour un rendu plus juste.
+**Coilmines** (NINE HANDS | DSP) remplace le micro de ta guitare par un autre, **à la même place** : chevalet, manche ou les deux, selon la position choisie sur la guitare. Le plugin part de la DI, retire la signature électrique du micro d'origine (Spira T-407, Villain céramique) et applique celle du micro choisi parmi 69 modèles chiffrés (Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson, Fender). Le bouton **CALIBRATE**, dans l'écran, écoute la guitare qui entre et en fait le **profil** du micro d'origine, pour un rendu plus juste.
 
 <p align="center">
   <a href="https://github.com/Nine-Hands-Dsp/Coilmines/releases/latest/download/Coilmines-VST3-Windows.zip"><img alt="Télécharger pour Windows" src="https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger-Windows-0078D6?style=for-the-badge"></a>
@@ -77,6 +77,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.8.5** : Bare Knuckle en 7 cordes (Aftermath, Juggernaut, Nailbomb, Painkiller, Warpig, Ragnarok) et Painkiller manche ; courbe du micro choisi comparée à la tienne en bas à droite de l'écran de choix ; anciens projets et presets : « None » conservé malgré le catalogue agrandi.
 - **1.8.4** : un sélecteur filtre ouvre l'écran de choix des micros, déjà filtré ; ligne d'état réparée (elle s'effaçait aussitôt qu'un réglage marquait le preset modifié) et textes clairs pour les sélecteurs, boutons et filtres.
 - **1.8.3** : sélecteurs et footswitches qui pouvaient devenir transparents (opacité héritée de la ligne d'état) corrigés ; écran de choix : tous les micros à l'ouverture, filtres actifs dès qu'on bouge un sélecteur, bouton ALL PICKUPS ; étiquettes complètes en bout de ligne (BRIDGE / NECK, type, 7 STR).
 - **1.8.2** : calibrage revérifié par de vrais clics dans l'écran du nouveau skin (CALIBRATE, NECK / BRIDGE, modes, START, NEXT STEP, KEEP, EARBUD, CANCEL, CLOSE) ; profil par le jeu plus fiable : stabilité mesurée sur quatre partages des notes (un bon profil EXPERT n'est plus refusé), micros très amortis acceptés quand l'ajustement est bon, messages adaptés au mode.

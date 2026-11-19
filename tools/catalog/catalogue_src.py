@@ -47,6 +47,10 @@ S = {  # sources
  'BKPK': 'https://www.bareknucklepickups.co.uk/painkiller',
  'BKWP': 'https://www.bareknucklepickups.co.uk/pickup/tele/warpig',
  'BKRG': 'https://italy.dijkmansmuziek.eu/products/bare-knuckle-ragnarok-gold-tiger-set',
+ 'BKAF7': 'https://www.pitbullaudio.com/bare-knuckle-aftermath-7-string-calibrated-humbucker-set-aged-nickel-radiator-covers-nickel-screws.html (7 cordes : 14,7 k / 11,5 k)',
+ 'BKJG7': 'https://www.pitbullaudio.com/bare-knuckle-juggernaut-7-string-calibrated-humbucker-set-burnt-chrome-battleworn-covers.html (7 cordes : 13,3 k / 8,9 k)',
+ 'BKPK7': 'https://www.pitbullaudio.com/bare-knuckle-painkiller-7-string-open-humbucker-bridge-position-50mm-short-leg-cream-coil.html (7 cordes : 15,6 k / 13,1 k)',
+ 'BK7SAME': 'Bare Knuckle publie la meme DCR pour les versions 6 et 7 cordes (Aftermath, Juggernaut, Painkiller verifies) : valeur 6 cordes reprise',
  'SPIRA': 'https://www.kirstein.de/en/Electric-Guitars/Metal-Guitars/Spira-T-407-Satin-Black.html + https://terrycartermusicstore.com/products/spira-t-407-mbk-solid-body-black-t-style-7-string-electric-guitar (Villain ceramique, ~12k)',
 }
 
@@ -138,6 +142,18 @@ add(id='PM-051', brand='Bare Knuckle', model='Nailbomb', strings=6, pos='neck', 
 add(id='PM-052', brand='Bare Knuckle', model='Painkiller', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=15.6, src=['BKPK'])
 add(id='PM-053', brand='Bare Knuckle', model='Warpig', strings=6, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=21.5, src=['BKWP'])
 add(id='PM-054', brand='Bare Knuckle', model='Ragnarok', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=19.0, src=['BKRG'])
+add(id='PM-059', brand='Bare Knuckle', model='Painkiller', strings=6, pos='neck', type='HB', magnet='Ceramic', Rdc_k=13.1, src=['BKPK7', 'BK7SAME'])
+# --- Bare Knuckle 7 cordes (DCR publiees, identiques aux versions 6 cordes)
+add(id='PM-060', brand='Bare Knuckle', model='Aftermath 7', strings=7, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=14.7, src=['BKAF7'])
+add(id='PM-061', brand='Bare Knuckle', model='Aftermath 7', strings=7, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=11.5, src=['BKAF7'])
+add(id='PM-062', brand='Bare Knuckle', model='Juggernaut 7', strings=7, pos='bridge', type='HB', magnet='Alnico 5 + Ceramic', Rdc_k=13.3, src=['BKJG7'])
+add(id='PM-063', brand='Bare Knuckle', model='Juggernaut 7', strings=7, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=8.9, src=['BKJG7'])
+add(id='PM-064', brand='Bare Knuckle', model='Nailbomb 7', strings=7, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=15.7, src=['BKNB', 'BK7SAME'])
+add(id='PM-065', brand='Bare Knuckle', model='Nailbomb 7', strings=7, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=9.8, src=['BKNB', 'BK7SAME'])
+add(id='PM-066', brand='Bare Knuckle', model='Painkiller 7', strings=7, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=15.6, src=['BKPK7'])
+add(id='PM-067', brand='Bare Knuckle', model='Painkiller 7', strings=7, pos='neck', type='HB', magnet='Ceramic', Rdc_k=13.1, src=['BKPK7'])
+add(id='PM-068', brand='Bare Knuckle', model='Warpig 7', strings=7, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=21.5, src=['BKWP', 'BK7SAME'])
+add(id='PM-069', brand='Bare Knuckle', model='Ragnarok 7', strings=7, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=19.0, src=['BKRG', 'BK7SAME'])
 
 # points de calage de la loi L(R) : humbuckers passifs dont L est mesuree (avec la DCR correspondante)
 CAL_HB = [  # (R kOhm, L H, source)
