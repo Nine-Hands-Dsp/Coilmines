@@ -456,6 +456,29 @@ int main (int argc, char** argv)
                 snap (*c2, out.getChildFile ("capture_ui_status_fade.png"));
                 proc.setParamValue ("morph", 100.0f); pump (3);
             }
+            {   // repeinture partielle (comme un hote) : la zone repeinte apres un clic doit couvrir les inscriptions
+                c2->closePicker (true); pump (2);
+                const float us = (float) c2->getHeight() / 900.0f;
+                Image before = c2->createComponentSnapshot (c2->getLocalBounds(), true, 1.0f);
+                const auto pt = layout::switches[1].r.getCentre().translated (0, -25);       // Single Coil
+                const int cur = roundToInt (proc.plain ("fCoil"));
+                c2->pressAt (pt.getY() < 0 ? pt : (cur == 0 ? layout::switches[1].r.getCentre().translated (0, 25) : pt)); pump (2);
+                const auto area = (c2->debugSwitchArea (1) * us).getSmallestIntegerContainer().expanded (1);
+                Image part = c2->createComponentSnapshot (area, true, 1.0f);
+                { Graphics gg (before); gg.drawImageAt (part, area.getX(), area.getY()); }
+                Image full = c2->createComponentSnapshot (c2->getLocalBounds(), true, 1.0f);
+                int worst = 0;
+                const auto zone = (c2->debugSwitchArea (1) * us).toNearestInt().reduced (2);
+                for (int y = zone.getY(); y < zone.getBottom(); ++y)
+                    for (int x = zone.getX(); x < zone.getRight(); ++x)
+                    {
+                        const auto c1 = before.getPixelAt (x, y), c3 = full.getPixelAt (x, y);
+                        worst = jmax (worst, std::abs ((int) c1.getRed() - (int) c3.getRed()) + std::abs ((int) c1.getGreen() - (int) c3.getGreen()));
+                    }
+                check (worst < 12, "repeinture partielle des inscriptions");
+                std::cout << "REPEINTURE PARTIELLE : ecart max " << worst << std::endl;
+                c2->closePicker (true); pump (2);
+            }
             std::cout << "CALIBRATE (clics reels) : " << (bad == 0 ? "OK" : "ECHECS " + String (bad)) << std::endl;
             failures += bad;
         }

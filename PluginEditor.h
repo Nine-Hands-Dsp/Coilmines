@@ -45,6 +45,7 @@ public:
     void clickAt (const juce::String& name) { pressAt (debugRect (name).getCentre()); pressedHit = {}; }
     bool isCalOpen() const { return calOpen; }
     bool isPickOpen() const { return pickOpen; }
+    juce::Rectangle<float> debugSwitchArea (int i) const { return switchArea (i); }
     bool statusShownForTest() const { return statusAlpha > 0.5f; }
     int calModeSel() const { return calMode; }
     int calPosSel() const { return calProfPos; }                                   // ecran de choix du micro cible (marques / modeles)
@@ -111,6 +112,7 @@ private:
     juce::Image plate, plateScaled, glass, glassScaled;           // skin rouge : plaque complete et reflets des ecrans
     juce::Image lblOn[24], lblOff[24];
     int labelIndex (const juce::String& id) const;
+    juce::Rectangle<float> switchArea (int i) const, switchRowArea() const, buttonArea (int b) const;
     juce::Image switchImg[5][3], btnImg[2][3], btnLed[2], fsImg[2][2], fsLed[2], arrowImg[2];
     std::unique_ptr<juce::Drawable> logo;
 

@@ -756,6 +756,29 @@ void CoilminesEditor::drawFacade (Graphics& g)
     vu (vuR, vuOut);
 }
 
+// zone d'une commande avec ses inscriptions (union du sprite et des textes allumes / eteints)
+Rectangle<float> CoilminesEditor::switchArea (int i) const
+{
+    const char* names[5] = { "strings", "coil", "pickup", "active", "voice" };
+    auto r = layout::switches[jlimit (0, 4, i)].r;
+    for (const auto& l : layout::labels) if (String (l.id).startsWith (names[jlimit (0, 4, i)])) r = r.getUnion (l.r);
+    return r.expanded (6);
+}
+
+Rectangle<float> CoilminesEditor::switchRowArea() const
+{
+    auto r = switchArea (0);
+    for (int i = 1; i < 5; ++i) r = r.getUnion (switchArea (i));
+    return r;
+}
+
+Rectangle<float> CoilminesEditor::buttonArea (int b) const
+{
+    auto r = b == 0 ? layout::btnMatch : layout::btnPeak;
+    for (const auto& l : layout::labels) if (String (l.id).startsWith (b == 0 ? "match" : "peak")) r = r.getUnion (l.r);
+    return r.expanded (6);
+}
+
 int CoilminesEditor::labelIndex (const String& id) const
 {
     for (int i = 0; i < (int) std::size (layout::labels); ++i) if (id == layout::labels[i].id) return i;
@@ -917,8 +940,8 @@ void CoilminesEditor::timerCallback()
     {
         // commandes peintes : seulement les zones concernees
         askRepaintUnits ({ 150, 470, 875, 105 });    // potards : jauges et graduations
-        askRepaintUnits ({ 265, 700, 650, 95 });     // selecteurs
-        askRepaintUnits (layout::btnMatch.expanded (4)); askRepaintUnits (layout::btnPeak.expanded (4));
+        askRepaintUnits (switchRowArea());           // selecteurs et leurs inscriptions
+        askRepaintUnits (buttonArea (0)); askRepaintUnits (buttonArea (1));
     }
     // ecran : nouveau modele, ou calibrage en cours
     const auto& d = proc.display();
@@ -1104,15 +1127,15 @@ void CoilminesEditor::pressAt (Point<float> u)
         case hPresetNext: proc.stepPreset (1); break;
         case hPresetName: showPresetMenu(); break;
         case hSwitch:
-            setChoice (switchParam[h.a], h.b); askRepaintUnits (layout::switches[h.a].r.expanded (6));
+            setChoice (switchParam[h.a], h.b); askRepaintUnits (switchArea (h.a));
             if (h.a == 0 || h.a == 1 || h.a == 3)
             {   // un selecteur filtre bouge : les filtres s'appliquent et l'ecran de choix des micros s'ouvre
                 setChoice ("fOn", 1);
                 if (! pickOpen && ! calOpen) openPicker(); else if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
             }
             break;
-        case hMatch:      toggleParam ("match"); askRepaintUnits (layout::btnMatch.expanded (4)); break;
-        case hPeak:       toggleParam ("peak"); askRepaintUnits (layout::btnPeak.expanded (4)); break;
+        case hMatch:      toggleParam ("match"); askRepaintUnits (buttonArea (0)); break;
+        case hPeak:       toggleParam ("peak"); askRepaintUnits (buttonArea (1)); break;
         case hCalOpen:    closePicker (true); openCalibration(); break;
         case hCalClose:   calOpen = false; if (proc.calState.load() == CoilminesProcessor::calListening || proc.calState.load() == CoilminesProcessor::calSweeping) proc.cancelProfile(); repaint(); break;
         case hTarget:     openPicker(); break;
@@ -1164,7 +1187,7 @@ void CoilminesEditor::mouseDrag (const MouseEvent& e)
     const int p = valueForSwitch (pressedHit.a, jlimit (0, n - 1, (int) (t * (float) n)));
     if (p != roundToInt (proc.plain (switchParam[pressedHit.a])))
     {
-        setChoice (switchParam[pressedHit.a], p); askRepaintUnits (r.expanded (6));
+        setChoice (switchParam[pressedHit.a], p); askRepaintUnits (switchArea (pressedHit.a));
         if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
     }
 }
@@ -1173,8 +1196,8 @@ void CoilminesEditor::mouseUp (const MouseEvent&)
 {
     if (pressedHit.kind == hFsAB) askRepaintUnits (layout::fsABLed);
     if (pressedHit.kind == hFsBypass) askRepaintUnits (layout::fsBypassLed);
-    if (pressedHit.kind == hMatch) askRepaintUnits (layout::btnMatch.expanded (4));
-    if (pressedHit.kind == hPeak) askRepaintUnits (layout::btnPeak.expanded (4));
+    if (pressedHit.kind == hMatch) askRepaintUnits (buttonArea (0));
+    if (pressedHit.kind == hPeak) askRepaintUnits (buttonArea (1));
     pressedHit = {};
 }
 
