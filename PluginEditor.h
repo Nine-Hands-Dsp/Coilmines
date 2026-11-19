@@ -37,7 +37,15 @@ public:
 
     // outil de rendu : ouvrir le panneau de calibrage sur un onglet / injecter un resultat
     void openCalibration (int mode = -1) { closePicker (false); calOpen = true; if (mode >= 0) calMode = mode; repaint(); }
-    void openPicker();                                   // ecran de choix du micro cible (marques / modeles)
+    void openPicker();
+    // outil de test (tools/render) : clic simule en unites de la facade, zones reelles des boutons de l'ecran
+    void pressAt (juce::Point<float> u);
+    juce::Rectangle<float> debugRect (const juce::String& name) const;
+    void clickAt (const juce::String& name) { pressAt (debugRect (name).getCentre()); pressedHit = {}; }
+    bool isCalOpen() const { return calOpen; }
+    bool isPickOpen() const { return pickOpen; }
+    int calModeSel() const { return calMode; }
+    int calPosSel() const { return calProfPos; }                                   // ecran de choix du micro cible (marques / modeles)
     void closePicker (bool keep);                        // keep = false : remet les micros d'avant (CANCEL)
     void pickerSelectBrand (int b) { pickBrand = b; pickScroll = 0; repaint(); }
     juce::PopupMenu buildContextMenu (int learnIdx = -1);
