@@ -56,12 +56,17 @@ public:
     void forceRenderScale (float sc) { forcedScale = sc; rebuildCaches (sc); }
 
     // outil de rendu : ouvrir le panneau de calibrage sur un onglet / injecter un resultat
-    void openCalibration (int mode = -1) { calOpen = true; if (mode >= 0) calMode = mode; repaint(); }
+    void openCalibration (int mode = -1) { closePicker (false); calOpen = true; if (mode >= 0) calMode = mode; repaint(); }
+    void openPicker();                                   // ecran de choix du micro cible (marques / modeles)
+    void closePicker (bool keep);                        // keep = false : remet les micros d'avant (CANCEL)
+    void pickerSelectBrand (int b) { pickBrand = b; pickScroll = 0; repaint(); }
     juce::PopupMenu buildContextMenu (int learnIdx = -1);
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
-                   hCalGuitar, hCalSaveAs, hCalKeepAs, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose };
+                   hCalGuitar, hCalSaveAs, hCalKeepAs, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose,
+                   hCalOpen, hPickSet, hPickPos, hPickBrand, hPickModel, hPickCancel, hPickSelect };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;
@@ -138,6 +143,18 @@ private:
     int lastMidi = 0, midiFlash = 0;
 
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
+
+    // ecran de choix du micro cible : marques a gauche, modeles a droite
+    struct BrandGroup { juce::String name; juce::Array<int> items; };   // items = index dans targetList()
+    static const std::vector<BrandGroup>& brandGroups();
+    void drawPicker (juce::Graphics&);
+    juce::Rectangle<float> calOpenRect() const;          // bouton CALIBRATE de l'ecran principal
+    juce::Rectangle<float> calCloseRect() const;         // bouton CLOSE du panneau de calibrage
+    juce::Rectangle<float> pickRect (int part, int i = 0) const;
+    const char* pickSlotId() const;
+    int pickVisibleRows() const;
+    bool pickOpen = false; int pickSet = 0, pickPos = 1, pickBrand = 0, pickScroll = 0;
+    int pickSaved[5] = { 0, 0, 0, 0, 0 };                // aBridge, aNeck, bBridge, bNeck, setB a l'ouverture
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoilminesEditor)
 };

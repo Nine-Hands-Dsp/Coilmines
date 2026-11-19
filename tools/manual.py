@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -37,7 +37,7 @@ def shot(name): return Image.open(os.path.join(SHOTS, name)).convert("RGB")
 src = shot("capture_facade.png")
 k = src.height / 900.0                                         # repere du plugin : 1175 x 900 unites
 marks = [(1, 360, 70), (2, 84, 225), (3, 62, 412), (4, 238, 412), (5, 252, 150), (6, 318, 146), (7, 612, 146), (8, 587, 300),
-         (9, 925, 150), (10, 1088, 292), (11, 1094, 484), (12, 88, 600), (13, 312, 606), (14, 535, 606), (15, 758, 606),
+         (9, 925, 150), (10, 1088, 292), (11, 594, 226), (12, 88, 600), (13, 312, 606), (14, 535, 606), (15, 758, 606),
          (16, 972, 600), (17, 255, 806), (18, 920, 806)]
 ann = src.copy(); dr = ImageDraw.Draw(ann)
 fnt = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), int(15 * k))
@@ -53,6 +53,7 @@ crop_u(shot("capture_cal_sweep.png"), SCR).save(os.path.join(TMP, "cal_sweep.png
 crop_u(shot("capture_cal_profile.png"), SCR).save(os.path.join(TMP, "cal_profile.png"))
 crop_u(shot("capture_cal_listening.png"), SCR).save(os.path.join(TMP, "cal_listening.png"))
 crop_u(shot("capture_cal_result.png"), SCR).save(os.path.join(TMP, "cal_result.png"))
+crop_u(shot("capture_picker.png"), SCR).save(os.path.join(TMP, "picker.png"))
 crop_u(shot("capture_fluence_both.png"), (40, 140, 1140, 532)).save(os.path.join(TMP, "both.png"))
 crop_u(src, (980, 230, 1100, 530)).save(os.path.join(TMP, "keys.png"))
 
@@ -128,7 +129,7 @@ def story():
     f.append(P("1. Présentation", "h1"))
     f.append(P("<b>Coilmines</b> change le micro de votre guitare sans la démonter. Le plugin part de la DI, retire la signature électrique du micro d'origine et applique celle d'un des <b>58 micros</b> de son catalogue : Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson et Fender, versions 7 cordes comprises."))
     f.append(P("Le nouveau micro prend <b>la place exacte</b> de celui qui joue : chevalet, manche, ou les deux en position milieu. Coilmines ne déplace pas un micro sur la corde (cet effet de position n'est pas réversible) ; il remplace le micro, comme si vous l'aviez monté dans votre guitare."))
-    f.append(P("Chaque micro est décrit par ses valeurs physiques : résistance, inductance, capacité, pertes dans le métal, type d'aimant, et pour les actifs leur fréquence de résonance. Les valeurs publiées ou mesurées ont été rassemblées avec leurs sources ; celles qui manquaient ont été <b>calculées</b> (voir la section 10). Le micro d'origine de la guitare (Spira T-407, Villain céramique) est <b>estimé</b>, jusqu'à ce que le profil (touche CAL) l'écoute."))
+    f.append(P("Chaque micro est décrit par ses valeurs physiques : résistance, inductance, capacité, pertes dans le métal, type d'aimant, et pour les actifs leur fréquence de résonance. Les valeurs publiées ou mesurées ont été rassemblées avec leurs sources ; celles qui manquaient ont été <b>calculées</b> (voir la section 10). Le micro d'origine de la guitare (Spira T-407, Villain céramique) est <b>estimé</b>, jusqu'à ce que le profil (bouton <b>CALIBRATE</b> de l'écran) l'écoute."))
     f.append(P("2. Installation", "h1"))
     for h, x in [("Windows", "Copiez <i>Coilmines.vst3</i> dans <i>C:\\Program Files\\Common Files\\VST3</i>."),
                  ("macOS", "Copiez <i>Coilmines.vst3</i> dans <i>~/Library/Audio/Plug-Ins/VST3</i>, puis une seule fois dans le Terminal : <i>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Coilmines.vst3</i> (retire la quarantaine du téléchargement)."),
@@ -137,7 +138,7 @@ def story():
     f.append(P("Premiers pas", "h2"))
     f += bullets(["Mettez l'inverseur <b>POSITION</b> comme le sélecteur de la guitare (BRIDGE pour le micro chevalet).",
                   "Chargez <b>Nazgul 7 Metal</b>, jouez, puis basculez avec le footswitch <b>A / B</b> pour comparer deux micros.",
-                  "Touche <b>CAL</b> : entrez la résistance de vos micros, puis faites le profil de chaque micro en jouant (section 7)."])
+                  "Bouton <b>CALIBRATE</b>, dans l'écran : faites le profil de chaque micro en jouant (section 7)."])
     f.append(PageBreak())
     f.append(P("3. Vue d'ensemble", "h1"))
     f.append(img("annotated.png", W * 0.9))
@@ -147,9 +148,9 @@ def story():
             ["3", "MATCH LEVEL", "bas (réglage d'usine) : écart réel de sortie conservé ; haut : niveau perçu égalisé entre micros"],
             ["4", "PEAK PROTECT", "haut : limite douce à −1 dBFS"],
             ["5", "VU-mètre IN", "niveau de la DI"], ["6", "SOURCE", "micro d'origine et son état : ESTIMATED ou PROFILED"],
-            ["7", "TARGET", "micro cible ; clic : tambour de choix"], ["8", "Courbe", "correction appliquée (trait plein) et celle de l'autre jeu (pointillés)"],
+            ["7", "TARGET", "micro cible ; clic : écran de choix, marques à gauche, modèles à droite"], ["8", "Courbe", "correction appliquée (trait plein) et celle de l'autre jeu (pointillés)"],
             ["9", "VU-mètre OUT", "niveau de sortie"], ["10", "VOICE 1-2-3", "voix des Fishman Fluence (grisées pour les autres micros)"],
-            ["11", "CAL", "ouvre / ferme le calibrage dans l'écran (touche allumée quand il est ouvert)"],
+            ["11", "CALIBRATE", "bouton dans l'écran : ouvre le calibrage (CLOSE pour revenir à la courbe)"],
             ["12", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"], ["13", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort"],
             ["14", "BODY", "−6 à +6 dB autour de 160 Hz"], ["15", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["16", "OUTPUT", "−12 à +12 dB"],
             ["17", "Footswitch A / B", "jeu A ou jeu B de micros cibles (anneau allumé = jeu B)"],
@@ -168,11 +169,15 @@ def story():
     f.append(img("both.png", W * 0.86))
     f.append(P("Position BOTH avec deux Fishman Fluence : les touches VOICE s'allument, la courbe montre la correction.", "small"))
     f += bullets(["<b>Deux jeux</b> : le jeu A et le jeu B ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B</b> bascule de l'un à l'autre (en MIDI aussi).",
-                  "<b>Clic sur le nom de la cible</b> : un tambour s'ouvre avec les 57 micros et <b>None (source)</b>, en dernier, qui laisse le micro d'origine à sa place ; molette puis clic, Entrée pour valider, Échap pour annuler. Il choisit le micro de la position en cours (chevalet en BOTH) du jeu actif.",
+                  "<b>Clic sur le nom de la cible</b> : l'écran de choix s'ouvre (image ci-dessous).",
                   "<b>Clic droit sur la façade</b> : les quatre emplacements (Set A / Set B, bridge / neck), micros rangés par marque, avec <b>None</b> en tête.",
                   "<b>Preset Default</b> : Coilmines s'ouvre sans micro cible, la guitare passe brute (écran : <i>NO TARGET (SOURCE)</i>). Choisissez ensuite un micro ou un preset.",
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
                   "<b>VOICE</b> : les Fishman Fluence ont deux ou trois voix (pics publiés par Fishman) ; les touches sont grisées pour les autres micros."])
+    f.append(Table([[[P("<b>Écran de choix du micro</b>"), P("En haut : le jeu <b>A</b> ou <b>B</b> (il devient le jeu actif, pour entendre ce que vous choisissez) et l'emplacement <b>NECK</b> ou <b>BRIDGE</b> ; il s'ouvre sur le micro de la position en cours (chevalet en BOTH) du jeu actif."),
+                       P("À gauche les <b>marques</b> avec leur nombre de modèles, et <b>None (source, raw)</b>, qui laisse le micro d'origine à sa place. À droite les <b>modèles</b> de la marque, avec en bout de ligne <b>7</b> (version 7 cordes) et <b>B</b> ou <b>N</b> (conçu pour le chevalet ou le manche) ; molette pour faire défiler."),
+                       P("Un clic sur un modèle le fait entendre aussitôt ; la ligne du bas donne sa fiche (type, position, résistance, inductance). <b>SELECT</b> (ou double-clic) valide, <b>CANCEL</b> remet les micros d'avant. <b>CALIBRATE</b> ouvre le calibrage.")],
+                      img("picker.png", 84 * mm)]], colWidths=[W - 88 * mm, 88 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(PageBreak())
     f.append(P("6. Réglages", "h1"))
     for h, x in [("MORPH", "Fondu enchaîné entre la DI d'origine (0 %) et le micro cible (100 %, potard au centre, réglage d'usine). À 50 %, la moitié du chemin en dB : un micro « entre les deux ». Au-delà de 100 %, le <b>caractère du micro cible est intensifié</b> : l'écart avec votre micro est multiplié (jusqu'à deux fois à 200 %), courbe et niveau, pour entendre nettement ce qui distingue un micro d'un autre. La remontée reste plafonnée en douceur à +30 dB et jamais au-dessus de la zone de bruit mesurée par le profil."),
@@ -182,8 +187,8 @@ def story():
                  ("MATCH LEVEL", "Levier en bas (réglage des presets d'usine) : vous entendez l'écart réel de sortie entre les micros (un EMG 81 sort environ 6 dB plus fort, une Strat 5 dB plus faible), qui change l'attaque de l'ampli : c'est la différence qui s'entend le plus dans un son saturé. Levier en haut : Coilmines égalise le niveau perçu, pour comparer les timbres seuls."),
                  ("PEAK PROTECT", "Levier en haut : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
         f.append(P(h, "h2")); f.append(P(x))
-    f.append(P("7. Calibrage (touche CAL)", "h1"))
-    f.append(P("La touche <b>CAL</b> ouvre le profil du micro dans l'écran ; elle reste allumée tant qu'il est ouvert, un nouvel appui le ferme. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
+    f.append(P("7. Calibrage (bouton CALIBRATE)", "h1"))
+    f.append(P("Le bouton <b>CALIBRATE</b>, dans l'écran (à côté de l'état du micro d'origine, et en haut de l'écran de choix des micros), ouvre le profil du micro ; <b>CLOSE</b>, en haut à droite, revient à la courbe. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
     f.append(P("Guitares enregistrées", "h2"))
     f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save</b> (enregistrer la guitare active), <b>Save as</b> (l'enregistrer sous un nouveau nom ; aussi le bouton <b>SAVE AS</b> à côté du nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque profil gardé (KEEP) est enregistré aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
     f.append(P("Profil par le jeu : QUICK, STANDARD, EXPERT", "h2"))

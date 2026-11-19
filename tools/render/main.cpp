@@ -357,6 +357,17 @@ int main (int argc, char** argv)
         c2->setScaledHeight (CoilminesEditor::sizeHeight (2));
         pump (10);
         snap (*c2, out.getChildFile ("capture_facade.png"));
+        {   // ecran de choix du micro (marques / modeles)
+            const int keep = roundToInt (proc.plain ("aBridge"));
+            proc.setParamValue ("aBridge", (float) CoilminesProcessor::targetIndexOf ("PM-022"));
+            pump (4);
+            c2->openPicker();
+            pump (4);
+            snap (*c2, out.getChildFile ("capture_picker.png"));
+            c2->closePicker (true);
+            proc.setParamValue ("aBridge", (float) keep);
+            pump (4);
+        }
         proc.setParamValue ("setB", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
         pump (12);
         snap (*c2, out.getChildFile ("capture_fluence_both.png"));
