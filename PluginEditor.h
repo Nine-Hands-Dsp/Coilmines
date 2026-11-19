@@ -42,6 +42,7 @@ public:
     void pickerSelectBrand (int b) { pickBrand = b; pickScroll = 0; repaint(); }
     juce::PopupMenu buildContextMenu (int learnIdx = -1);
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
 
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
@@ -121,12 +122,14 @@ private:
     Hit pressedHit;
     int lastMidi = 0, midiFlash = 0;
 
+    int lastAbc = -1; double abFlashUntil = 0;
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
 
     // ecran de choix du micro cible : marques a gauche, modeles a droite
     struct BrandGroup { juce::String name; juce::Array<int> items; };   // items = index dans targetList()
     std::vector<BrandGroup> brandGroups() const;
-    bool pickupPassesFilters (int targetIdx) const;
+    bool pickupPassesFilters (int targetIdx, int mask = 7) const;
+    mutable int filterMask = 7;                          // filtres reellement appliques (un filtre qui viderait la liste est ignore)
     void pickerSync();
     void drawPicker (juce::Graphics&);
     juce::Rectangle<float> calOpenRect() const;          // bouton CALIBRATE de l'ecran principal
