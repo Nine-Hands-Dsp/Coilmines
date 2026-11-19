@@ -432,8 +432,15 @@ int main (int argc, char** argv)
                 snap (*c2, out.getChildFile ("capture_ui_picker_click.png"));
                 c2->closePicker (true); pump (2);
                 // selecteurs pendant le fondu de la ligne d'etat (bug : sprites transparents)
+                c2->pressAt (layout::switches[0].r.getCentre().translated (0, -25));     // 6 Strings (en haut)
+                for (int k = 0; k < 12; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                check (c2->isPickOpen(), "selecteur filtre -> ecran de choix");
+                check (c2->statusShownForTest(), "ligne d'etat apres un selecteur");
+                snap (*c2, out.getChildFile ("capture_ui_switch_status.png"));
+                c2->closePicker (true);
                 proc.setParamValue ("morph", 120.0f); pump (3);
-                for (int k = 0; k < 40; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                for (int k = 0; k < 12; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                check (c2->statusShownForTest(), "ligne d'etat apres un reglage");
                 c2->repaint(); pump (1);
                 snap (*c2, out.getChildFile ("capture_ui_status_fade.png"));
                 proc.setParamValue ("morph", 100.0f); pump (3);

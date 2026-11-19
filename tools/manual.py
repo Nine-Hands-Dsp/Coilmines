@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.8.3"
+VERSION = "1.8.4"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -175,7 +175,7 @@ def story():
     f.append(P("Sélecteur sur 1+2 avec deux Fishman Fluence au jeu B : la courbe montre la correction du jeu actif et celles des deux autres jeux.", "small"))
     f += bullets(["<b>Trois jeux</b> : les jeux A, B et C ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B / C</b> passe de l'un à l'autre (en MIDI aussi) : choisissez trois micros, écoutez-les en basculant, et gardez celui que vous préférez en laissant le footswitch dessus. Le jeu C est vide (None : guitare brute) dans les presets d'usine.",
                   "<b>Clic sur le nom de la cible</b> : l'écran de choix s'ouvre (image ci-dessous).",
-                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste). Les filtres s'appliquent dès qu'on bouge l'un de ces sélecteurs ; le bouton <b>ALL PICKUPS</b> de l'écran de choix les coupe et montre tous les micros (c'est l'état à l'ouverture). Un filtre qui viderait la liste est ignoré et s'affiche en rouge (ex. <i>ANY STRINGS</i> : il n'existe pas de simple bobinage 7 cordes).",
+                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste). Bouger l'un de ces sélecteurs ouvre l'écran de choix des micros, déjà filtré, et la pastille affiche le filtre (ex. <i>FILTER · 6 STRINGS</i>) ; le bouton <b>ALL PICKUPS</b> de l'écran de choix les coupe et montre tous les micros (c'est l'état à l'ouverture). Un filtre qui viderait la liste est ignoré et s'affiche en rouge (ex. <i>ANY STRINGS</i> : il n'existe pas de simple bobinage 7 cordes).",
                   "<b>Clic droit sur la façade</b> : les six emplacements (Set A / B / C, bridge / neck), micros rangés par marque, avec <b>None</b> en tête.",
                   "<b>Preset Default</b> : Coilmines s'ouvre sans micro cible, la guitare passe brute (écran : <i>NO TARGET (SOURCE)</i>). Choisissez ensuite un micro ou un preset.",
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",

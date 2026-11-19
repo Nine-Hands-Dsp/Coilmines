@@ -26,7 +26,7 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 |---|---|
 | Sélecteur **Pickup 1 / 1+2 / Pickup 2** | À régler comme le sélecteur de la guitare (Pickup 1 = manche, Pickup 2 = chevalet) : le micro cible prend la place de celui qui joue. 1+2 = les deux micros cibles en parallèle. |
 | Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite, SELECT ou CANCEL. Clic droit : les six emplacements (jeux A / B / C, chevalet / manche), rangés par marque. |
-| Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son), actifs dès qu'on en bouge un ; ALL PICKUPS les coupe ; un filtre qui viderait la liste est ignoré (affiché en rouge). |
+| Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son), bouger l'un d'eux ouvre l'écran de choix déjà filtré ; ALL PICKUPS les coupe ; un filtre qui viderait la liste est ignoré (affiché en rouge). |
 | **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
@@ -77,6 +77,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.8.4** : un sélecteur filtre ouvre l'écran de choix des micros, déjà filtré ; ligne d'état réparée (elle s'effaçait aussitôt qu'un réglage marquait le preset modifié) et textes clairs pour les sélecteurs, boutons et filtres.
 - **1.8.3** : sélecteurs et footswitches qui pouvaient devenir transparents (opacité héritée de la ligne d'état) corrigés ; écran de choix : tous les micros à l'ouverture, filtres actifs dès qu'on bouge un sélecteur, bouton ALL PICKUPS ; étiquettes complètes en bout de ligne (BRIDGE / NECK, type, 7 STR).
 - **1.8.2** : calibrage revérifié par de vrais clics dans l'écran du nouveau skin (CALIBRATE, NECK / BRIDGE, modes, START, NEXT STEP, KEEP, EARBUD, CANCEL, CLOSE) ; profil par le jeu plus fiable : stabilité mesurée sur quatre partages des notes (un bon profil EXPERT n'est plus refusé), micros très amortis acceptés quand l'ajustement est bon, messages adaptés au mode.
 - **1.8.1** : retours de l'auto-analyse : halo des footswitches et des boutons façon Octopus, LED sous la lettre du jeu A / B / C, jauges ± depuis le centre, graduations dans le disque (OUTPUT en dB), VU-mètres sans fond peint, filtres qui ne vident plus la liste, liste resynchronisée quand on bouge un filtre, sélecteurs cliquables sur leurs inscriptions et à faire glisser, écran blanc et rouge.

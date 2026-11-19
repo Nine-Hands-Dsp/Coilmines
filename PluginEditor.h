@@ -44,6 +44,7 @@ public:
     void clickAt (const juce::String& name) { pressAt (debugRect (name).getCentre()); pressedHit = {}; }
     bool isCalOpen() const { return calOpen; }
     bool isPickOpen() const { return pickOpen; }
+    bool statusShownForTest() const { return statusAlpha > 0.5f; }
     int calModeSel() const { return calMode; }
     int calPosSel() const { return calProfPos; }                                   // ecran de choix du micro cible (marques / modeles)
     void closePicker (bool keep);                        // keep = false : remet les micros d'avant (CANCEL)
@@ -131,6 +132,7 @@ private:
     int lastMidi = 0, midiFlash = 0;
 
     int lastAbc = -1; double abFlashUntil = 0;
+    juce::String lastPresetName;
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
 
     // ecran de choix du micro cible : marques a gauche, modeles a droite
