@@ -26,7 +26,7 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 |---|---|
 | Sélecteur **Pickup 1 / 1+2 / Pickup 2** | À régler comme le sélecteur de la guitare (Pickup 1 = manche, Pickup 2 = chevalet) : le micro cible prend la place de celui qui joue. 1+2 = les deux micros cibles en parallèle. |
 | Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite (étiquettes 7 cordes et B / N), SELECT ou CANCEL. Clic droit : les six emplacements (jeux A / B / C, chevalet / manche), rangés par marque. |
-| Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son). |
+| Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son) ; un filtre qui viderait la liste est ignoré (affiché en rouge). |
 | **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
@@ -35,7 +35,7 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 | Bouton **Peak Protect** | Limite douce à -1 dBFS. |
 | Sélecteur **Voice 1 / 2 / 3** | Voix des Fishman Fluence (sans effet sur les autres micros). |
 | Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. |
-| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (anneau : A éteint, B à moitié, C allumé). Le jeu C est vide (guitare brute) dans les presets d'usine. |
+| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (une LED souligne la lettre du jeu actif ; l'anneau s'allume à chaque changement). Le jeu C est vide (guitare brute) dans les presets d'usine. |
 | Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
 
 Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assigné d'usine. Fenêtre 60 / 75 / 100 % (jusqu'à 150 %), réglage Glow 25 à 100 %.
@@ -77,6 +77,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.8.1** : retours de l'auto-analyse : halo des footswitches et des boutons façon Octopus, LED sous la lettre du jeu A / B / C, jauges ± depuis le centre, graduations dans le disque (OUTPUT en dB), VU-mètres sans fond peint, filtres qui ne vident plus la liste, liste resynchronisée quand on bouge un filtre, sélecteurs cliquables sur leurs inscriptions et à faire glisser, écran blanc et rouge.
 - **1.8.0** : nouvelle façade rouge pailletée (plaque, sprites des potards, sélecteurs, boutons et footswitches, écran des presets, VU-mètres) ; trois jeux A / B / C ; sélecteurs 6 / 7 cordes, simple / humbucker, passif / actif qui filtrent l'écran de choix des micros.
 - **1.7.0** : choix du micro cible sur un écran séparé (marques / modèles) à la place du tambour ; bouton CALIBRATE dans l'écran, la touche CAL quitte la façade.
 - **1.6.0** : plus de brillance pour les simples bobinages (bosse de présence par type : Strat, Tele, P-90 ; plafond de correction porté à +24 dB vers un simple bobinage).

@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -151,15 +151,15 @@ def story():
             ["8", "Level Match", "éteint (réglage d'usine) : écart réel de sortie conservé ; allumé : niveau perçu égalisé entre micros"],
             ["9", "Peak Protect", "allumé : limite douce à −1 dBFS"],
             ["10", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"],
-            ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
+            ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
             ["13", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["14", "OUTPUT", "−12 à +12 dB"],
             ["15", "Footswitch BYPASS", "effet / bypass (anneau allumé = Coilmines actif)"],
             ["16", "6 Strings / 7 Strings", "filtre de la liste des micros : versions 6 ou 7 cordes"],
             ["17", "Single Coil / Humbucker", "filtre : simples bobinages (Strat, Tele, P-90) ou humbuckers"],
             ["18", "Pickup 1 / 1+2 / Pickup 2", "position du sélecteur de la guitare : manche, les deux, chevalet"],
             ["19", "Passive / Active", "filtre : micros passifs ou actifs (EMG, Fishman)"],
-            ["20", "Voice 1 / 2 / 3", "voix des Fishman Fluence (sans effet sur les autres micros)"],
-            ["21", "Footswitch A / B / C", "jeu A, B ou C de micros cibles, chaque appui passe au suivant (anneau : A éteint, B à moitié, C allumé)"]]
+            ["20", "Voice 1 / 2 / 3", "voix des Fishman Fluence (sans effet sur les autres micros : la pastille le rappelle)"],
+            ["21", "Footswitch A / B / C", "jeu A, B ou C de micros cibles, chaque appui passe au suivant ; la lettre du jeu actif est soulignée d'une LED, l'anneau s'allume à chaque changement"]]
     f.append(Spacer(1, 3 * mm)); f.append(table(rows, [10 * mm, 36 * mm, W - 46 * mm], small=True))
     f.append(PageBreak())
     f.append(P("4. Le principe", "h1"))
@@ -175,7 +175,7 @@ def story():
     f.append(P("Sélecteur sur 1+2 avec deux Fishman Fluence au jeu B : la courbe montre la correction du jeu actif et celles des deux autres jeux.", "small"))
     f += bullets(["<b>Trois jeux</b> : les jeux A, B et C ont chacun un micro chevalet et un micro manche. Le footswitch <b>A / B / C</b> passe de l'un à l'autre (en MIDI aussi) : choisissez trois micros, écoutez-les en basculant, et gardez celui que vous préférez en laissant le footswitch dessus. Le jeu C est vide (None : guitare brute) dans les presets d'usine.",
                   "<b>Clic sur le nom de la cible</b> : l'écran de choix s'ouvre (image ci-dessous).",
-                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste).",
+                  "<b>Filtres</b> : les sélecteurs <b>6 / 7 Strings</b>, <b>Single Coil / Humbucker</b> et <b>Passive / Active</b> ne changent pas le son : ils filtrent la liste de l'écran de choix (rappel du filtre en haut à droite de la liste). Un filtre qui viderait la liste est ignoré et s'affiche en rouge (ex. <i>ANY STRINGS</i> : il n'existe pas de simple bobinage 7 cordes).",
                   "<b>Clic droit sur la façade</b> : les six emplacements (Set A / B / C, bridge / neck), micros rangés par marque, avec <b>None</b> en tête.",
                   "<b>Preset Default</b> : Coilmines s'ouvre sans micro cible, la guitare passe brute (écran : <i>NO TARGET (SOURCE)</i>). Choisissez ensuite un micro ou un preset.",
                   "Le suffixe <b>(B)</b> ou <b>(N)</b> indique pour quelle position le micro a été conçu ; vous pouvez le mettre ailleurs.",
@@ -221,7 +221,7 @@ def story():
                       img("cal_earbud.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(P("Vérifié par simulation : sur un micro de 6,1 H, 425 pF et 380 kΩ de pertes, le balayage retrouve 6,11 H, 424 pF et 381 kΩ.", "small"))
     f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
-    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc s'allume (BYPASS : effet actif ; A / B / C : éteint en A, à moitié en B, plein en C) ; son halo, comme celui des jauges et des VU-mètres, se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
+    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc de BYPASS est allumé quand l'effet est actif ; celui de A / B / C s'allume un instant à chaque changement, et une LED souligne la lettre du jeu actif au-dessus du footswitch. Le halo des anneaux, des boutons, des jauges et des VU-mètres se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un sélecteur, un bouton ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
                   "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI ; pour A / B / C, chaque appui passe au jeu suivant.",
                   "<b>Program Change</b> 1 à 15 : charge les presets d'usine (1 = Default). Tous les paramètres sont automatisables.",

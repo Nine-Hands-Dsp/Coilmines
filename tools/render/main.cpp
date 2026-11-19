@@ -371,6 +371,21 @@ int main (int argc, char** argv)
         proc.setParamValue ("abc", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
         pump (12);
         snap (*c2, out.getChildFile ("capture_fluence_both.png"));
+        {   // etats : jeu C, Level Match allume, BYPASS coupe, reglages +/-, filtres 6 cordes / simple / passif (+ ecran de choix)
+            proc.applyFactoryPreset (12); proc.setParamValue ("position", 2.0f);
+            proc.setParamValue ("abc", 2.0f); proc.setParamValue ("match", 1.0f); proc.setParamValue ("footswitch", 0.0f);
+            proc.setParamValue ("magnet", 40.0f); proc.setParamValue ("output", -6.0f); proc.setParamValue ("chime", -100.0f);
+            proc.setParamValue ("fStrings", 0.0f); proc.setParamValue ("fCoil", 0.0f); proc.setParamValue ("fActive", 0.0f);
+            pump (14);
+            snap (*c2, out.getChildFile ("capture_states.png"));
+            proc.setParamValue ("fStrings", 1.0f);           // 7 cordes + simple : filtre des cordes relache
+            c2->openPicker(); pump (6);
+            snap (*c2, out.getChildFile ("capture_picker_single.png"));
+            c2->closePicker (true);
+            proc.setParamValue ("abc", 0.0f); proc.setParamValue ("match", 0.0f); proc.setParamValue ("footswitch", 1.0f);
+            proc.setParamValue ("fCoil", 1.0f); proc.setParamValue ("magnet", 0.0f); proc.setParamValue ("output", 0.0f); proc.setParamValue ("chime", 0.0f);
+            pump (6);
+        }
         // ouverture d'une nouvelle instance : preset Default, aucun micro cible
         CoilminesProcessor fresh; fresh.setPlayConfigDetails (1, 2, sr, bs); fresh.prepareToPlay (sr, bs); pump (5);
         std::unique_ptr<AudioProcessorEditor> ed3 (fresh.createEditor());
