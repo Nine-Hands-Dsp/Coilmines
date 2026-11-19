@@ -676,10 +676,11 @@ void CoilminesEditor::drawFacade (Graphics& g)
         const auto r = b == 0 ? btnMatch : btnPeak;
         g.setColour (Colours::black); g.setOpacity (1.0f);
         g.drawImage (btnImg[b][down ? 1 : 0], r);       // plus de lumiere sur la touche
-        for (const char* part : { "_top", "_bottom" })   // Level Match / Peak Protect : inscriptions allumees quand le mode est actif
+        // deux modes par bouton : Level (ecart reel) ou Match (niveau egalise) ; Peak (libre) ou Protect (limite a -1 dBFS)
+        for (int part = 0; part < 2; ++part)
         {
-            const int li = labelIndex (String (b == 0 ? "match" : "peak") + part);
-            if (li >= 0) g.drawImage (on ? lblOn[li] : lblOff[li], layout::labels[li].r);
+            const int li = labelIndex (String (b == 0 ? "match" : "peak") + (part == 0 ? "_top" : "_bottom"));
+            if (li >= 0) g.drawImage ((part == 1) == on ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
     }
     // footswitches : BYPASS (anneau allume = Coilmines actif), A / B / C (anneau : A eteint, B a moitie, C plein)
@@ -699,18 +700,16 @@ void CoilminesEditor::drawFacade (Graphics& g)
     };
     ring (0, fsBypass, fsBypassLed, fsLevel, pressedHit.kind == hFsBypass);
     ring (1, fsAB, fsABLed, abLevel, pressedHit.kind == hFsAB);
-    {   // A / B / C : la lettre du jeu actif s'allume (halo + trait sous la lettre)
-        const float lx[3] = { 987.0f, 1028.5f, 1069.75f };
+    {   // A / B / C : seule la lettre du jeu actif s'allume ; BYPASS s'allume quand Coilmines est actif
         const int set = jlimit (0, 2, roundToInt (proc.plain ("abc")));
-        const float x = lx[set];
-        for (float e = 3.0f; e > 0.5f; e -= 0.75f)
+        for (int k = 0; k < 3; ++k)
         {
-            g.setColour (Colour (ledWhite).withAlpha (0.10f * glow));
-            g.fillRoundedRectangle (x - 7.5f - e, 705.3f - e, 15.0f + 2 * e, 2.2f + 2 * e, 1.1f + e);
+            const int li = labelIndex (String ("abc_") + (char) ('a' + k));
+            if (li >= 0) g.drawImage (k == set ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
-        g.setColour (Colour (ledWhite)); g.fillRoundedRectangle (x - 7.5f, 705.3f, 15.0f, 2.2f, 1.1f);
+        const int lb = labelIndex ("bypass");
+        if (lb >= 0) g.drawImage (proc.plain ("footswitch") > 0.5f ? lblOn[lb] : lblOff[lb], layout::labels[lb].r);
     }
-
     // jauges LCD autour des potards (piste sombre dans la plaque) : arc blanc du debut de course a la valeur
     for (const auto& kp : layout::knobs)
     {
@@ -989,7 +988,7 @@ void CoilminesEditor::timerCallback()
     const float fsT = proc.plain ("footswitch") > 0.5f ? 1.0f : 0.0f, abT = now < abFlashUntil ? 1.0f : 0.0f;
     fsLevel += (fsT - fsLevel) * (fsT > fsLevel ? 0.45f : 0.28f); if (std::abs (fsLevel - fsT) < 0.003f) fsLevel = fsT;
     abLevel += (abT - abLevel) * (abT > abLevel ? 0.45f : 0.28f); if (std::abs (abLevel - abT) < 0.003f) abLevel = abT;
-    if (std::abs (fsLevel - drawnFs) > 0.004f) { drawnFs = fsLevel; askRepaintUnits (layout::fsBypassLed); }
+    if (std::abs (fsLevel - drawnFs) > 0.004f) { drawnFs = fsLevel; askRepaintUnits (layout::fsBypassLed.getUnion ({ 85.0f, 676.0f, 125.0f, 38.0f })); }
     if (std::abs (abLevel - drawnAB) > 0.004f) { drawnAB = abLevel; askRepaintUnits (layout::fsABLed); }
 }
 
@@ -1159,7 +1158,7 @@ void CoilminesEditor::pressAt (Point<float> u)
         case hPickAll:    toggleParam ("fOn"); break;      // la liste se resynchronise au tick suivant
         case hPickSelect: closePicker (true); break;
         case hFsAB:       setChoice ("abc", (roundToInt (proc.plain ("abc")) + 1) % 3); askRepaintUnits (layout::fsABLed); break;
-        case hFsBypass:   toggleParam ("footswitch"); askRepaintUnits (layout::fsBypassLed); break;
+        case hFsBypass:   toggleParam ("footswitch"); askRepaintUnits (layout::fsBypassLed.getUnion ({ 85.0f, 676.0f, 125.0f, 38.0f })); break;
         case hCalGuitar:
             buildGuitarMenu (0).showMenuAsync (PopupMenu::Options().withMousePosition(),
                 [safe = Component::SafePointer<CoilminesEditor> (this)] (int r) { if (safe != nullptr && r > 0) safe->handleGuitarMenu (r); });
@@ -1195,7 +1194,7 @@ void CoilminesEditor::mouseDrag (const MouseEvent& e)
 void CoilminesEditor::mouseUp (const MouseEvent&)
 {
     if (pressedHit.kind == hFsAB) askRepaintUnits (layout::fsABLed);
-    if (pressedHit.kind == hFsBypass) askRepaintUnits (layout::fsBypassLed);
+    if (pressedHit.kind == hFsBypass) askRepaintUnits (layout::fsBypassLed.getUnion ({ 85.0f, 676.0f, 125.0f, 38.0f }));
     if (pressedHit.kind == hMatch) askRepaintUnits (buttonArea (0));
     if (pressedHit.kind == hPeak) askRepaintUnits (buttonArea (1));
     pressedHit = {};
@@ -1292,7 +1291,7 @@ void CoilminesEditor::pickerSync()
 Rectangle<float> CoilminesEditor::calOpenRect() const
 {
     const auto s = layout::screen;
-    return { s.getRight() - 26 - 112, s.getY() + 64, 112, 24 };
+    return { s.getRight() - 26 - 112, s.getY() + 10, 112, 22 };
 }
 
 Rectangle<float> CoilminesEditor::calCloseRect() const
