@@ -20,6 +20,17 @@ static void snap (CoilminesEditor& ed, const File& f)
     std::cout << "capture " << f.getFileName() << " " << img.getWidth() << "x" << img.getHeight() << std::endl;
 }
 
+// jeux de micros de test (les presets d'usine ont ete retires en 1.9.0)
+static const CoilPreset testSets[] =
+{
+    { "Default",          "NONE",   "NONE",   "NONE",   "NONE",   0, 100, 0, 0, 0, 0, false },
+    { "Nazgul 7 Metal",   "PM-022", "PM-023", "PM-058", "PM-021", 0, 100, 0, 0, 0, 0, false },
+    { "EMG 81 / 85",      "PM-033", "PM-034", "PM-035", "PM-034", 0, 100, 0, 0, 0, 0, false },
+    { "Fluence Modern 7", "PM-041", "PM-042", "PM-039", "PM-040", 0, 100, 0, 0, 0, 0, false },
+    { "Strat Vintage",    "PM-008", "PM-006", "PM-011", "PM-009", 0, 100, 0, 0, 0, 0, false },
+};
+static void useSet (CoilminesProcessor& p, int k) { p.applyPreset (testSets[k]); }
+
 int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI init;
@@ -87,9 +98,9 @@ int main (int argc, char** argv)
         proc.setPlayConfigDetails (1, 2, sr, bs);
         proc.prepareToPlay (sr, bs);
         pump (5);
-        for (int preset : { 0, 1, 4, 12 })
+        for (int preset : { 0, 1, 2, 4 })
         {
-            proc.applyFactoryPreset (preset);
+            useSet (proc, preset);
             proc.setParamValue ("match", 0.0f);
             proc.setParamValue ("peak", 0.0f);          // pas de protection des cretes : on mesure le filtre seul
             pump (8);
@@ -116,7 +127,7 @@ int main (int argc, char** argv)
                 const double meas = 20.0 * std::log10 (std::max (1e-9f, d[(size_t) bin]));
                 worst = std::max (worst, std::abs (meas - disp.db[k]));
             }
-            std::cout << "IR " << CoilminesProcessor::getFactoryPreset (preset).name << " : ecart max modele / filtre = " << worst << " dB" << std::endl;
+            std::cout << "IR " << testSets[preset].name << " : ecart max modele / filtre = " << worst << " dB" << std::endl;
             if (worst > 0.8) ++failures;
             if (preset == 0)
             {
@@ -294,7 +305,7 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------------------------ 2c) MORPH > 100 % : caractere intensifie
     {
-        proc.applyFactoryPreset (12);                    // Strat Vintage
+        useSet (proc, 4);                    // Strat Vintage
         proc.setParamValue ("match", 1.0f);
         auto at = [&] (double fq) { const auto& d = proc.display(); size_t k = 0; while (k + 1 < d.freqs.size() && d.freqs[k] < fq) ++k; return d.db[k]; };
         proc.setParamValue ("morph", 100.0f); pump (6); const double a100 = at (5000) - at (500);
@@ -326,7 +337,7 @@ int main (int argc, char** argv)
 
     // ------------------------------------------------------------------ 3) captures
     {
-        proc.applyFactoryPreset (1);
+        useSet (proc, 1);
         pump (5);
         std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
         auto* ce = dynamic_cast<CoilminesEditor*> (ed.get());
@@ -368,11 +379,11 @@ int main (int argc, char** argv)
             proc.setParamValue ("aBridge", (float) keep);
             pump (4);
         }
-        proc.setParamValue ("abc", 1.0f); proc.applyFactoryPreset (6); proc.setParamValue ("position", 1.0f);
+        proc.setParamValue ("abc", 1.0f); useSet (proc, 3); proc.setParamValue ("position", 1.0f);
         pump (12);
         snap (*c2, out.getChildFile ("capture_fluence_both.png"));
         {   // etats : jeu C, Level Match allume, BYPASS coupe, reglages +/-, filtres 6 cordes / simple / passif (+ ecran de choix)
-            proc.applyFactoryPreset (12); proc.setParamValue ("position", 2.0f);
+            useSet (proc, 4); proc.setParamValue ("position", 2.0f);
             proc.setParamValue ("abc", 2.0f); proc.setParamValue ("match", 1.0f); proc.setParamValue ("footswitch", 0.0f);
             proc.setParamValue ("magnet", 40.0f); proc.setParamValue ("output", -6.0f); proc.setParamValue ("chime", -100.0f);
             proc.setParamValue ("fStrings", 0.0f); proc.setParamValue ("fCoil", 0.0f); proc.setParamValue ("fActive", 0.0f); proc.setParamValue ("fOn", 1.0f);

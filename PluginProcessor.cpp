@@ -7,24 +7,12 @@ using namespace juce;
 //==============================================================================
 // Presets d'usine : jeux A / B (chevalet, manche) ; le jeu C est vide (None : guitare brute) pour comparer
 //==============================================================================
+// plus de presets d'usine (demande de l'utilisateur, 1.9.0) : seul « Default » reste, l'etat de depart sans micro cible ;
+// les presets se font en presets utilisateur (Save / Delete)
 static const CoilPreset factoryPresets[] =
 {
-    //  nom                     A chevalet  A manche   B chevalet  B manche   voix morph magnet body chime out  match
-    { "Default",                "NONE",     "NONE",    "NONE",     "NONE",    0, 100,  0,  0,  0, 0, false },   // aucun micro cible : la guitare brute
-    { "Nazgul 7 Metal",         "PM-022",   "PM-023",  "PM-058",   "PM-021",  0, 100,  0,  0,  0, 0, false },
-    { "JB / Jazz",              "PM-016",   "PM-017",  "PM-019",   "PM-018",  0, 100,  0,  0,  0, 0, false },
-    { "Vintage PAF",            "PM-002",   "PM-001",  "PM-056",   "PM-055",  0, 100,  0,  0,  0, 0, false },
-    { "EMG 81 / 85",            "PM-033",   "PM-034",  "PM-035",   "PM-034",  0, 100,  0,  0,  0, 0, false },
-    { "EMG 7 Strings",          "PM-036",   "PM-038",  "PM-037",   "PM-038",  0, 100,  0,  0,  0, 0, false },
-    { "Fluence Modern 7",       "PM-041",   "PM-042",  "PM-039",   "PM-040",  0, 100,  0,  0,  0, 0, false },
-    { "Fluence Classic",        "PM-044",   "PM-043",  "PM-045",   "PM-043",  1, 100,  0,  0,  0, 0, false },
-    { "Bare Knuckle Heavy",     "PM-046",   "PM-047",  "PM-050",   "PM-051",  0, 100,  0,  0,  0, 0, false },
-    { "BKP Juggernaut",         "PM-048",   "PM-049",  "PM-052",   "PM-051",  0, 100,  0,  0,  0, 0, false },
-    { "DiMarzio Classic",       "PM-026",   "PM-027",  "PM-029",   "PM-030",  0, 100,  0,  0,  0, 0, false },
-    { "DiMarzio Modern",        "PM-031",   "PM-032",  "PM-029",   "PM-028",  0, 100,  0,  0,  0, 0, false },
-    { "Strat Vintage",          "PM-008",   "PM-006",  "PM-011",   "PM-009",  0, 100,  0,  0,  0, 0, false },
-    { "Tele",                   "PM-013",   "PM-012",  "PM-015",   "PM-014",  0, 100,  0,  0,  0, 0, false },
-    { "P-90 & Wide Range",      "PM-005",   "PM-004",  "PM-057",   "PM-004",  0, 100,  0,  0,  0, 0, false },
+    //  nom         A chevalet  A manche   B chevalet  B manche   voix morph magnet body chime out  match
+    { "Default",    "NONE",     "NONE",    "NONE",     "NONE",    0, 100,  0,  0,  0, 0, false },
 };
 
 int CoilminesProcessor::getNumFactoryPresets() { return (int) std::size (factoryPresets); }
@@ -336,7 +324,12 @@ void CoilminesProcessor::timerCallback()
             if (auto* prm = learnParam[i]) { prm->setValueNotifyingHost (pendingValue[i].load (std::memory_order_relaxed)); any = true; }
     if (any) { modified = true; ++presetCounter; }
     const int pp = pendingProgram.exchange (-1);
-    if (pp >= 0) applyFactoryPreset (pp);
+    if (pp >= 0)
+    {
+        const auto users = userPresetNames();
+        if (pp == 0) applyFactoryPreset (0);
+        else if (pp - 1 < users.size()) loadUserPreset (users[pp - 1]);
+    }
     updateModel (false);
 
     // profil : ecoute (trames analysees ici), puis ajustement sur un fil a part
@@ -651,7 +644,7 @@ void CoilminesProcessor::handleMidi (MidiBuffer& midi)
         else if (m.isProgramChange())
         {
             const int pc = m.getProgramChangeNumber();
-            if (pc < getNumFactoryPresets()) pendingProgram = pc;
+            pendingProgram = pc;                       // 0 = Default, 1.. = presets utilisateur (ordre alphabetique)
             ++midiCounter;
         }
     }

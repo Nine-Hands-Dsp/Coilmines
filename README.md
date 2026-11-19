@@ -24,18 +24,19 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 
 | Commande | Rôle |
 |---|---|
-| Sélecteur **Pickup 1 / 1+2 / Pickup 2** | À régler comme le sélecteur de la guitare (Pickup 1 = manche, Pickup 2 = chevalet) : le micro cible prend la place de celui qui joue. 1+2 = les deux micros cibles en parallèle. |
+| Sélecteur **Pickup 1 / 1+2 / Pickup 2** | À régler comme le sélecteur de la guitare (Pickup 1 = chevalet, Pickup 2 = manche) : le micro cible prend la place de celui qui joue. 1+2 = les deux micros cibles en parallèle. |
 | Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite (étiquettes BRIDGE / NECK, type HB / SC / TELE / P-90 / WR / EMG / FLUENCE, 7 STR), SELECT ou CANCEL. Clic droit : les six emplacements (jeux A / B / C, chevalet / manche), rangés par marque. |
 | Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son), bouger l'un d'eux ouvre l'écran de choix déjà filtré ; ALL PICKUPS les coupe ; un filtre qui viderait la liste est ignoré (affiché en rouge). |
 | **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
 | **OUTPUT** | Niveau de sortie, ± 12 dB. |
-| Bouton **Level Match** | Éteint (réglage d'usine) : l'écart réel de sortie entre micros est conservé. Allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
-| Bouton **Peak Protect** | Limite douce à -1 dBFS. |
+| Bouton **Level Match** | Inscriptions éteintes (au départ) : l'écart réel de sortie entre micros est conservé. Allumées : niveau perçu égalisé, pour comparer les timbres seuls. |
+| Bouton **Peak Protect** | Inscriptions allumées : limite douce à -1 dBFS. |
 | Sélecteur **Voice 1 / 2 / 3** | Voix des Fishman Fluence (sans effet sur les autres micros). |
-| Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. |
-| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (une LED souligne la lettre du jeu actif ; l'anneau s'allume à chaque changement). Le jeu C est vide (guitare brute) dans les presets d'usine. |
+| Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. Rouge tant que le micro n'est pas calibré, vert ensuite. |
+| **Presets** | Pas de presets d'usine : Default (guitare brute) au départ, puis presets utilisateur (Save, Delete, Load) ; VU-mètres ambre près de 0 dBFS et rouges à la saturation. |
+| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (une LED souligne la lettre du jeu actif ; l'anneau s'allume à chaque changement). |
 | Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
 
 Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assigné d'usine. Fenêtre 60 / 75 / 100 % (jusqu'à 150 %), réglage Glow 25 à 100 %.
@@ -57,7 +58,7 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 **EARBUD** (le plus précis, 10 s) : une oreillette filaire branchée sur la sortie casque de la carte son, posée à plat sur le micro, cordes étouffées. La bobine de son haut-parleur rayonne un champ que le micro capte comme une corde ; Coilmines joue un balayage 20 Hz – 20 kHz et mesure la vraie réponse du micro dans la guitare (potards, câble, carte son compris).
 
-**KEEP** adopte le profil : le badge de l'écran passe de ESTIMATED à PROFILED.
+**KEEP** adopte le profil : le bouton CALIBRATE de l'écran passe du rouge au vert.
 
 ## Modèle
 
@@ -77,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.0** : Pickup 1 = chevalet, Pickup 2 = manche ; presets d'usine retirés (Default + presets utilisateur, avec Delete) ; Level Match et Peak Protect sans lumière, leurs inscriptions s'allument quand le mode est actif, comme celles des sélecteurs ; VU-mètres ambre puis rouges à la saturation ; badge PROFILED retiré, CALIBRATE à sa place, rouge puis vert une fois calibré.
 - **1.8.5** : Bare Knuckle en 7 cordes (Aftermath, Juggernaut, Nailbomb, Painkiller, Warpig, Ragnarok) et Painkiller manche ; courbe du micro choisi comparée à la tienne en bas à droite de l'écran de choix ; anciens projets et presets : « None » conservé malgré le catalogue agrandi.
 - **1.8.4** : un sélecteur filtre ouvre l'écran de choix des micros, déjà filtré ; ligne d'état réparée (elle s'effaçait aussitôt qu'un réglage marquait le preset modifié) et textes clairs pour les sélecteurs, boutons et filtres.
 - **1.8.3** : sélecteurs et footswitches qui pouvaient devenir transparents (opacité héritée de la ligne d'état) corrigés ; écran de choix : tous les micros à l'ouverture, filtres actifs dès qu'on bouge un sélecteur, bouton ALL PICKUPS ; étiquettes complètes en bout de ligne (BRIDGE / NECK, type, 7 STR).

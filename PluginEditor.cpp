@@ -19,6 +19,9 @@ namespace
     // selecteurs de la facade : parametre et nombre de positions (haut -> bas)
     const char* const switchParam[5] = { "fStrings", "fCoil", "position", "fActive", "voice" };
     const int switchPositions[5] = { 2, 2, 3, 2, 3 };
+    // position visuelle (0 = haut) <-> valeur du parametre ; Pickup inverse : haut = Pickup 1 = chevalet (position 2)
+    int valueForSwitch (int i, int visual) { return i == 2 ? 2 - visual : visual; }
+    int visualForSwitch (int i, int value) { return i == 2 ? 2 - value : value; }
     const char* const knobLabels[5] = { "MORPH", "MAGNET", "BODY", "CHIME", "OUTPUT" };
 
     // grille de l'ecran
@@ -59,6 +62,12 @@ CoilminesEditor::CoilminesEditor (CoilminesProcessor& p)
         fsImg[1][0] = png (BinaryData::fs_ab_up_png, BinaryData::fs_ab_up_pngSize);
         fsImg[1][1] = png (BinaryData::fs_ab_down_png, BinaryData::fs_ab_down_pngSize);
         fsLed[1]    = png (BinaryData::fs_ab_led_png, BinaryData::fs_ab_led_pngSize);
+        for (int i = 0; i < (int) std::size (layout::labels) && i < 24; ++i)
+        {
+            int sz = 0;
+            if (auto* d = BinaryData::getNamedResource (("lbl_" + String (layout::labels[i].id) + "_on_png").toRawUTF8(), sz)) lblOn[i] = png (d, sz);
+            if (auto* d = BinaryData::getNamedResource (("lbl_" + String (layout::labels[i].id) + "_off_png").toRawUTF8(), sz)) lblOff[i] = png (d, sz);
+        }
         arrowImg[0] = png (BinaryData::arrow_left_png, BinaryData::arrow_left_pngSize);
         arrowImg[1] = png (BinaryData::arrow_right_png, BinaryData::arrow_right_pngSize);
     }
@@ -239,19 +248,14 @@ void CoilminesEditor::drawScreen (Graphics& g)
     }
     drawText (g, d.position, 10.5f, x0, top + 76, white, 0.14f, 1);
     drawText (g, String::fromUTF8 ("7 STRINGS  \xc2\xb7  DROP G#"), 10.5f, x0 + 84, top + 76, dim, 0.10f, 1);
-    {   // badge : micro d'origine estime ou mesure
-        const float bw = 104, bx = s.getRight() - 26 - bw;
-        const Colour bc = d.calibrated ? Colour (0xff7fe08a) : amber;
-        g.setColour (bc.withAlpha (0.8f)); g.drawRoundedRectangle ({ bx, top + 66, bw, 20 }, 10, 1.0f);
-        drawText (g, d.sourceState, 9.5f, bx + bw * 0.5f, top + 76.5f, bc, 0.12f, 0);
-    }
-    {   // bouton CALIBRATE (dans l'ecran, plus de touche sur la facade)
+    {   // bouton CALIBRATE a la place de l'ancien badge PROFILED : vert une fois le micro calibre, rouge sinon
         const auto r = calOpenRect();
-        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
-        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
+        const Colour cc = d.calibrated ? Colour (0xff6fdc7c) : redAcc;
+        g.setColour (cc.withAlpha (0.12f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (cc); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
         g.drawEllipse (r.getX() + 12, r.getCentreY() - 4.5f, 9, 9, 1.4f);
         g.fillEllipse (r.getX() + 14.8f, r.getCentreY() - 1.7f, 3.4f, 3.4f);
-        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, amber, 0.16f, 0);
+        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, cc, 0.16f, 0);
     }
     const auto a = graphArea();
     const int set = jlimit (0, 2, d.set);
@@ -652,9 +656,17 @@ void CoilminesEditor::drawFacade (Graphics& g)
     // selecteurs : 2 positions (haut / bas) ou 3 (haut / milieu / bas)
     for (int i = 0; i < 5; ++i)
     {
-        const int v = roundToInt (proc.plain (switchParam[i]));
+        const int v = visualForSwitch (i, roundToInt (proc.plain (switchParam[i])));
         const int k = switchPositions[i] == 2 ? (v == 0 ? 0 : 2) : jlimit (0, 2, v);
         g.drawImage (switchImg[i][k], switches[i].r);
+        // inscription de la position choisie allumee, les autres eteintes
+        const char* names[5] = { "strings", "coil", "pickup", "active", "voice" };
+        for (int pz = 0; pz < 3; ++pz)
+        {
+            if (pz == 1 && switchPositions[i] == 2) continue;
+            const int li = labelIndex (String (names[i]) + (pz == 0 ? "_top" : pz == 1 ? "_mid" : "_bottom"));
+            if (li >= 0) g.drawImage (pz == k ? lblOn[li] : lblOff[li], layout::labels[li].r);
+        }
     }
     // boutons poussoirs : enfonce pendant le clic, verrouille (halo) quand actif
     for (int b = 0; b < 2; ++b)
@@ -663,17 +675,11 @@ void CoilminesEditor::drawFacade (Graphics& g)
         const bool down = pressedHit.kind == (b == 0 ? hMatch : hPeak);
         const auto r = b == 0 ? btnMatch : btnPeak;
         g.setColour (Colours::black); g.setOpacity (1.0f);
-        g.drawImage (btnImg[b][down ? 1 : (on ? 2 : 0)], r);
-        if (on && ! down)
+        g.drawImage (btnImg[b][down ? 1 : 0], r);       // plus de lumiere sur la touche
+        for (const char* part : { "_top", "_bottom" })   // Level Match / Peak Protect : inscriptions allumees quand le mode est actif
         {
-            // halo autour de la decoupe, comme les anneaux des footswitches
-            const auto cut = r.reduced (2.0f);
-            for (float w = 9.0f; w > 1.5f; w -= 1.5f)
-            {
-                g.setColour (Colour (ledWhite).withAlpha (0.06f * glow));
-                g.drawRoundedRectangle (cut, 7.0f, w);
-            }
-            g.setOpacity (glow); g.drawImage (btnLed[b], r); g.setOpacity (1.0f);
+            const int li = labelIndex (String (b == 0 ? "match" : "peak") + part);
+            if (li >= 0) g.drawImage (on ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
     }
     // footswitches : BYPASS (anneau allume = Coilmines actif), A / B / C (anneau : A eteint, B a moitie, C plein)
@@ -738,14 +744,22 @@ void CoilminesEditor::drawFacade (Graphics& g)
             const auto seg = Rectangle<float> (w.getX() + vuPad, y, w.getWidth() - 2 * vuPad, sh);
             if (k < on)
             {
-                g.setColour (Colour (ledWhite).withAlpha (0.18f * glow)); g.fillRect (seg.expanded (1.5f, 1.0f));
-                g.setColour (Colour (ledWhite)); g.fillRect (seg);
+                // blanc, puis ambre a l'approche de 0 dBFS (-6 dB), rouge a la saturation (-1,5 dB et au-dessus)
+                const Colour c = k >= vuSegments - 1 ? Colour (0xffff3b30) : k >= vuSegments - 3 ? Colour (0xffffa53a) : Colour (ledWhite);
+                g.setColour (c.withAlpha (0.20f * glow)); g.fillRect (seg.expanded (1.5f, 1.0f));
+                g.setColour (c); g.fillRect (seg);
             }
             else { g.setColour (Colours::white.withAlpha (0.045f)); g.fillRect (seg); }
         }
     };
     vu (vuL, vuIn);
     vu (vuR, vuOut);
+}
+
+int CoilminesEditor::labelIndex (const String& id) const
+{
+    for (int i = 0; i < (int) std::size (layout::labels); ++i) if (id == layout::labels[i].id) return i;
+    return -1;
 }
 
 void CoilminesEditor::drawReadouts (Graphics& g)
@@ -841,7 +855,7 @@ String CoilminesEditor::statusText (const String& id) const
     if (id == "position")
     {
         const int p = roundToInt (proc.plain ("position"));
-        return p == 0 ? "PICKUP 1" + dot + "NECK" : p == 1 ? "PICKUP 1+2" + dot + "BOTH" : "PICKUP 2" + dot + "BRIDGE";
+        return p == 2 ? "PICKUP 1" + dot + "BRIDGE" : p == 1 ? "PICKUP 1+2" + dot + "BOTH" : "PICKUP 2" + dot + "NECK";
     }
     if (id == "voice") return "VOICE " + prm->getCurrentValueAsText() + (proc.display().voiceUsed ? String() : dot + "FISHMAN FLUENCE ONLY");
     if (id == "fStrings" || id == "fCoil" || id == "fActive") return "FILTER" + dot + prm->getCurrentValueAsText().toUpperCase();
@@ -1022,7 +1036,9 @@ CoilminesEditor::Hit CoilminesEditor::hitAt (Point<float> u) const
             // inscription du haut = position haute, du bas = position basse ; « 1+2 » / « 2 » a droite = milieu
             float t = jlimit (0.0f, 0.999f, (u.y - switches[i].r.getY()) / switches[i].r.getHeight());
             if (switchPositions[i] == 3 && u.x > switches[i].r.getRight() + 2 && t > 0.3f && t < 0.7f) t = 0.5f;
-            h.kind = hSwitch; h.a = i; h.b = jlimit (0, switchPositions[i] - 1, (int) (t * (float) switchPositions[i]));
+            h.kind = hSwitch; h.a = i;
+            const int vis = jlimit (0, switchPositions[i] - 1, (int) (t * (float) switchPositions[i]));
+            h.b = valueForSwitch (i, switchPositions[i] == 2 ? vis : vis);
             return h;
         }
     if (btnMatch.expanded (4).contains (u)) { h.kind = hMatch; return h; }
@@ -1145,7 +1161,7 @@ void CoilminesEditor::mouseDrag (const MouseEvent& e)
     const auto& r = layout::switches[pressedHit.a].r;
     const int n = switchPositions[pressedHit.a];
     const float t = jlimit (0.0f, 0.999f, (e.position.y / unitScale() - r.getY()) / r.getHeight());
-    const int p = jlimit (0, n - 1, (int) (t * (float) n));
+    const int p = valueForSwitch (pressedHit.a, jlimit (0, n - 1, (int) (t * (float) n)));
     if (p != roundToInt (proc.plain (switchParam[pressedHit.a])))
     {
         setChoice (switchParam[pressedHit.a], p); askRepaintUnits (r.expanded (6));
@@ -1188,7 +1204,8 @@ void CoilminesEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetai
     }
     if (h.kind == hSwitch)
     {
-        setChoice (switchParam[h.a], jlimit (0, switchPositions[h.a] - 1, roundToInt (proc.plain (switchParam[h.a])) - d));
+        const int vis = jlimit (0, switchPositions[h.a] - 1, visualForSwitch (h.a, roundToInt (proc.plain (switchParam[h.a]))) - d);
+        setChoice (switchParam[h.a], valueForSwitch (h.a, vis));
         if (h.a == 0 || h.a == 1 || h.a == 3)
         {
             setChoice ("fOn", 1);
@@ -1252,7 +1269,7 @@ void CoilminesEditor::pickerSync()
 Rectangle<float> CoilminesEditor::calOpenRect() const
 {
     const auto s = layout::screen;
-    return { s.getRight() - 26 - 104 - 10 - 112, s.getY() + 64, 112, 24 };
+    return { s.getRight() - 26 - 112, s.getY() + 64, 112, 24 };
 }
 
 Rectangle<float> CoilminesEditor::calCloseRect() const
@@ -1351,11 +1368,12 @@ void CoilminesEditor::drawPicker (Graphics& g)
     pill (pickRect (7), "ALL PICKUPS", proc.plain ("fOn") < 0.5f, 9.0f);
     {
         const auto r = pickRect (2);
-        g.setColour (amber.withAlpha (0.10f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
-        g.setColour (amber); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
+        const Colour cc = proc.display().calibrated ? Colour (0xff6fdc7c) : redAcc;
+        g.setColour (cc.withAlpha (0.12f)); g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+        g.setColour (cc); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.2f);
         g.drawEllipse (r.getX() + 12, r.getCentreY() - 4.5f, 9, 9, 1.4f);
         g.fillEllipse (r.getX() + 14.8f, r.getCentreY() - 1.7f, 3.4f, 3.4f);
-        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, amber, 0.16f, 0);
+        drawText (g, "CALIBRATE", 9.5f, r.getCentreX() + 8, r.getCentreY() + 0.5f, cc, 0.16f, 0);
     }
     g.setColour (dim2);
     g.drawLine (s.getX(), top + 42, s.getRight(), top + 42, 1.0f);
@@ -1503,10 +1521,9 @@ void CoilminesEditor::drawPicker (Graphics& g)
 
 void CoilminesEditor::showPresetMenu()
 {
+    // plus de presets d'usine : Default (sans micro cible) + presets utilisateur, Save / Delete
     PopupMenu m;
-    m.addSectionHeader ("Factory presets");
-    for (int i = 0; i < CoilminesProcessor::getNumFactoryPresets(); ++i)
-        m.addItem (100 + i, CoilminesProcessor::getFactoryPreset (i).name, true, proc.presetIsFactory() && proc.getCurrentProgram() == i);
+    m.addItem (100, "Default  (no target)", true, proc.presetIsFactory());
     const auto users = proc.userPresetNames();
     if (! users.isEmpty())
     {
@@ -1515,15 +1532,29 @@ void CoilminesEditor::showPresetMenu()
     }
     m.addSeparator();
     m.addItem (90, "Save preset...");
+    const bool canDelete = ! proc.presetIsFactory() && users.contains (proc.presetName());
+    m.addItem (91, canDelete ? "Delete \"" + proc.presetName() + "\"" : String ("Delete preset"), canDelete);
     m.setLookAndFeel (&menuLnf);
     m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (scaled (layout::presetRect))),
         [safe = Component::SafePointer<CoilminesEditor> (this), users] (int r)
         {
             if (safe == nullptr || r == 0) return;
             if (r == 90) safe->askSavePreset();
-            else if (r >= 100 && r < 1000) safe->proc.applyFactoryPreset (r - 100);
+            else if (r == 91) safe->askDeletePreset (safe->proc.presetName());
+            else if (r == 100) safe->proc.applyFactoryPreset (0);
             else if (r >= 1000) safe->proc.loadUserPreset (users[r - 1000]);
         });
+}
+
+void CoilminesEditor::askDeletePreset (const String& name)
+{
+    if (name.isEmpty()) return;
+    AlertWindow::showOkCancelBox (MessageBoxIconType::QuestionIcon, "Delete preset", "Delete the user preset \"" + name + "\" ?", "Delete", "Cancel", this,
+        ModalCallbackFunction::create ([safe = Component::SafePointer<CoilminesEditor> (this), name] (int r)
+        {
+            if (safe == nullptr || r != 1) return;
+            if (safe->proc.deleteUserPreset (name)) safe->showMessage ("PRESET DELETED");
+        }));
 }
 
 void CoilminesEditor::askSavePreset()
@@ -1561,15 +1592,15 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
         return menu;
     }
     addHeader (menu, menuLnf.f, icoPedal, amber, "Coilmines", "Pickup modeler  v" + String (JucePlugin_VersionString));
-    PopupMenu factory, load;
-    for (int i = 0; i < CoilminesProcessor::getNumFactoryPresets(); ++i)
-        factory.addItem (100 + i, String (i + 1) + ". " + CoilminesProcessor::getFactoryPreset (i).name, true, proc.presetIsFactory() && proc.getCurrentProgram() == i);
-    menu.addSubMenu ("Factory presets", factory);
+    PopupMenu load, del;
+    menu.addItem (100, "Default  (no target)", true, proc.presetIsFactory());
     const auto users = proc.userPresetNames();
     for (int i = 0; i < users.size(); ++i) load.addItem (2000 + i, users[i], true, ! proc.presetIsFactory() && proc.presetName() == users[i]);
-    if (users.isEmpty()) load.addItem (1999, "(no user preset yet)", false);
+    for (int i = 0; i < users.size(); ++i) del.addItem (2500 + i, users[i]);
+    if (users.isEmpty()) { load.addItem (1999, "(no user preset yet)", false); del.addItem (1998, "(no user preset yet)", false); }
     menu.addSubMenu ("Load user preset", load);
     menu.addItem (90, "Save user preset...");
+    menu.addSubMenu ("Delete user preset", del, ! users.isEmpty());
     menu.addSeparator();
 
     // micros cibles : jeu A / B, chevalet / manche, ranges par marque
@@ -1636,6 +1667,7 @@ void CoilminesEditor::showContextMenu (int learnIdx)
             else if (r >= 5000 && r < 5200) ed.handleGuitarMenu (r - 5000);
             else if (r >= 100 && r < 1000) pr.applyFactoryPreset (r - 100);
             else if (r >= 3000 && r < 4200) ed.setChoice (slotIds[(r - 3000) / 200], (r - 3000) % 200);
+            else if (r >= 2500 && r < 2500 + users.size()) ed.askDeletePreset (users[r - 2500]);
             else if (r >= 2000 && r < 2000 + users.size()) pr.loadUserPreset (users[r - 2000]);
             else if (r >= 1000 && r < 1000 + CoilminesProcessor::numLearn) pr.learnTarget.store (r - 1000);
             else if (r >= 1100 && r < 1100 + CoilminesProcessor::numLearn) pr.ccMap[r - 1100].store (-1);
