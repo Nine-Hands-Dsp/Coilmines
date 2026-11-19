@@ -1,0 +1,314 @@
+{
+ "designSize": [
+  2350,
+  1800
+ ],
+ "unitsPerPixel": 0.5,
+ "sprites": {
+  "knob_morph": {
+   "file": "png/knobs/knob_morph_crown.png",
+   "x": 330,
+   "y": 974,
+   "w": 140,
+   "h": 140,
+   "xUnits": 165.0,
+   "yUnits": 487.0,
+   "wUnits": 70.0,
+   "hUnits": 70.0,
+   "centerX": 400.0,
+   "centerY": 1043.87,
+   "diameter": 140,
+   "crown": "png/knobs/knob_morph_crown.png",
+   "highlight": "png/knobs/knob_morph_highlight.png",
+   "crown2x": "png/knobs/knob_morph_crown@2x.png",
+   "highlight2x": "png/knobs/knob_morph_highlight@2x.png"
+  },
+  "knob_magnet": {
+   "file": "png/knobs/knob_magnet_crown.png",
+   "x": 718,
+   "y": 974,
+   "w": 140,
+   "h": 140,
+   "xUnits": 359.0,
+   "yUnits": 487.0,
+   "wUnits": 70.0,
+   "hUnits": 70.0,
+   "centerX": 787.5,
+   "centerY": 1043.87,
+   "diameter": 140,
+   "crown": "png/knobs/knob_magnet_crown.png",
+   "highlight": "png/knobs/knob_magnet_highlight.png",
+   "crown2x": "png/knobs/knob_magnet_crown@2x.png",
+   "highlight2x": "png/knobs/knob_magnet_highlight@2x.png"
+  },
+  "knob_body": {
+   "file": "png/knobs/knob_body_crown.png",
+   "x": 1105,
+   "y": 974,
+   "w": 140,
+   "h": 140,
+   "xUnits": 552.5,
+   "yUnits": 487.0,
+   "wUnits": 70.0,
+   "hUnits": 70.0,
+   "centerX": 1175.0000000000002,
+   "centerY": 1043.87,
+   "diameter": 140,
+   "crown": "png/knobs/knob_body_crown.png",
+   "highlight": "png/knobs/knob_body_highlight.png",
+   "crown2x": "png/knobs/knob_body_crown@2x.png",
+   "highlight2x": "png/knobs/knob_body_highlight@2x.png"
+  },
+  "knob_chime": {
+   "file": "png/knobs/knob_chime_crown.png",
+   "x": 1493,
+   "y": 974,
+   "w": 140,
+   "h": 140,
+   "xUnits": 746.5,
+   "yUnits": 487.0,
+   "wUnits": 70.0,
+   "hUnits": 70.0,
+   "centerX": 1562.5000000000002,
+   "centerY": 1043.87,
+   "diameter": 140,
+   "crown": "png/knobs/knob_chime_crown.png",
+   "highlight": "png/knobs/knob_chime_highlight.png",
+   "crown2x": "png/knobs/knob_chime_crown@2x.png",
+   "highlight2x": "png/knobs/knob_chime_highlight@2x.png"
+  },
+  "knob_output": {
+   "file": "png/knobs/knob_output_crown.png",
+   "x": 1880,
+   "y": 974,
+   "w": 140,
+   "h": 140,
+   "xUnits": 940.0,
+   "yUnits": 487.0,
+   "wUnits": 70.0,
+   "hUnits": 70.0,
+   "centerX": 1950.0000000000002,
+   "centerY": 1043.87,
+   "diameter": 140,
+   "crown": "png/knobs/knob_output_crown.png",
+   "highlight": "png/knobs/knob_output_highlight.png",
+   "crown2x": "png/knobs/knob_output_crown@2x.png",
+   "highlight2x": "png/knobs/knob_output_highlight@2x.png"
+  },
+  "switch_strings": {
+   "file": "png/switches/switch_strings_<top|mid|bottom>.png",
+   "x": 554,
+   "y": 1425,
+   "w": 67,
+   "h": 134,
+   "xUnits": 277.0,
+   "yUnits": 712.5,
+   "wUnits": 33.5,
+   "hUnits": 67.0,
+   "default": "bottom",
+   "states": [
+    "top",
+    "mid",
+    "bottom"
+   ]
+  },
+  "switch_coil": {
+   "file": "png/switches/switch_coil_<top|mid|bottom>.png",
+   "x": 848,
+   "y": 1426,
+   "w": 67,
+   "h": 134,
+   "xUnits": 424.0,
+   "yUnits": 713.0,
+   "wUnits": 33.5,
+   "hUnits": 67.0,
+   "default": "bottom",
+   "states": [
+    "top",
+    "mid",
+    "bottom"
+   ]
+  },
+  "switch_pickup": {
+   "file": "png/switches/switch_pickup_<top|mid|bottom>.png",
+   "x": 1142,
+   "y": 1426,
+   "w": 67,
+   "h": 134,
+   "xUnits": 571.0,
+   "yUnits": 713.0,
+   "wUnits": 33.5,
+   "hUnits": 67.0,
+   "default": "top",
+   "states": [
+    "top",
+    "mid",
+    "bottom"
+   ]
+  },
+  "switch_active": {
+   "file": "png/switches/switch_active_<top|mid|bottom>.png",
+   "x": 1436,
+   "y": 1426,
+   "w": 67,
+   "h": 134,
+   "xUnits": 718.0,
+   "yUnits": 713.0,
+   "wUnits": 33.5,
+   "hUnits": 67.0,
+   "default": "bottom",
+   "states": [
+    "top",
+    "mid",
+    "bottom"
+   ]
+  },
+  "switch_voice": {
+   "file": "png/switches/switch_voice_<top|mid|bottom>.png",
+   "x": 1730,
+   "y": 1426,
+   "w": 67,
+   "h": 134,
+   "xUnits": 865.0,
+   "yUnits": 713.0,
+   "wUnits": 33.5,
+   "hUnits": 67.0,
+   "default": "mid",
+   "states": [
+    "top",
+    "mid",
+    "bottom"
+   ]
+  },
+  "footswitch_bypass": {
+   "file": "png/footswitch/fs_bypass_<up|down>.png",
+   "x": 192,
+   "y": 1442,
+   "w": 202,
+   "h": 175,
+   "xUnits": 96.0,
+   "yUnits": 721.0,
+   "wUnits": 101.0,
+   "hUnits": 87.5,
+   "states": [
+    "up",
+    "down"
+   ],
+   "ledOverlay": {
+    "file": "png/footswitch/fs_bypass_led.png",
+    "x": 170,
+    "y": 1420,
+    "w": 246,
+    "h": 219,
+    "xUnits": 85.0,
+    "yUnits": 710.0,
+    "wUnits": 123.0,
+    "hUnits": 109.5
+   }
+  },
+  "footswitch_ab": {
+   "file": "png/footswitch/fs_ab_<up|down>.png",
+   "x": 1956,
+   "y": 1442,
+   "w": 202,
+   "h": 175,
+   "xUnits": 978.0,
+   "yUnits": 721.0,
+   "wUnits": 101.0,
+   "hUnits": 87.5,
+   "states": [
+    "up",
+    "down"
+   ],
+   "ledOverlay": {
+    "file": "png/footswitch/fs_ab_led.png",
+    "x": 1934,
+    "y": 1420,
+    "w": 246,
+    "h": 219,
+    "xUnits": 967.0,
+    "yUnits": 710.0,
+    "wUnits": 123.0,
+    "hUnits": 109.5
+   }
+  },
+  "button_match": {
+   "file": "png/buttons/btn_match_<off|down|on>.png",
+   "x": 179,
+   "y": 721,
+   "w": 128,
+   "h": 78,
+   "xUnits": 89.5,
+   "yUnits": 360.5,
+   "wUnits": 64.0,
+   "hUnits": 39.0,
+   "states": [
+    "off",
+    "down",
+    "on"
+   ],
+   "ledOverlay": "png/buttons/btn_match_led.png",
+   "keyRect": [
+    193.0,
+    735.0,
+    100,
+    50
+   ]
+  },
+  "button_peak": {
+   "file": "png/buttons/btn_peak_<off|down|on>.png",
+   "x": 2043,
+   "y": 721,
+   "w": 128,
+   "h": 78,
+   "xUnits": 1021.5,
+   "yUnits": 360.5,
+   "wUnits": 64.0,
+   "hUnits": 39.0,
+   "states": [
+    "off",
+    "down",
+    "on"
+   ],
+   "ledOverlay": "png/buttons/btn_peak_led.png",
+   "keyRect": [
+    2057.0,
+    735.0,
+    100,
+    50
+   ]
+  },
+  "arrow_left": {
+   "file": "png/screens/arrow_left.png",
+   "x": 799,
+   "y": 1232,
+   "w": 60,
+   "h": 60,
+   "xUnits": 399.5,
+   "yUnits": 616.0,
+   "wUnits": 30.0,
+   "hUnits": 30.0
+  },
+  "arrow_right": {
+   "file": "png/screens/arrow_right.png",
+   "x": 1491,
+   "y": 1232,
+   "w": 60,
+   "h": 60,
+   "xUnits": 745.5,
+   "yUnits": 616.0,
+   "wUnits": 30.0,
+   "hUnits": 30.0
+  }
+ },
+ "plate": {
+  "file": "png/plate.png",
+  "w": 2350,
+  "h": 1800
+ },
+ "screensGlassOverlay": {
+  "file": "png/screens_glass_overlay.png",
+  "w": 2350,
+  "h": 1800
+ }
+}

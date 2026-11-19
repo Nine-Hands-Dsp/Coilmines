@@ -24,17 +24,18 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 
 | Commande | Rôle |
 |---|---|
-| **POSITION** (NECK / BOTH / BRIDGE) | À régler comme le sélecteur de la guitare : le micro cible prend la place de celui qui joue. BOTH = les deux micros cibles en parallèle. |
-| Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite (étiquettes 7 cordes et B / N), SELECT ou CANCEL. Clic droit : les quatre emplacements (jeu A / B, chevalet / manche), rangés par marque. |
+| Sélecteur **Pickup 1 / 1+2 / Pickup 2** | À régler comme le sélecteur de la guitare (Pickup 1 = manche, Pickup 2 = chevalet) : le micro cible prend la place de celui qui joue. 1+2 = les deux micros cibles en parallèle. |
+| Écran : **TARGET** | Clic sur le nom : écran de choix du micro cible, marques à gauche, modèles à droite (étiquettes 7 cordes et B / N), SELECT ou CANCEL. Clic droit : les six emplacements (jeux A / B / C, chevalet / manche), rangés par marque. |
+| Sélecteurs **6 / 7 Strings**, **Single Coil / Humbucker**, **Passive / Active** | Filtres de la liste des micros dans l'écran de choix (ne changent pas le son). |
 | **MORPH** | 0 % = DI d'origine, 100 % = micro cible (centre), jusqu'à 200 % = caractère du micro cible intensifié. |
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
 | **OUTPUT** | Niveau de sortie, ± 12 dB. |
-| **MATCH LEVEL** | Coupé (réglage d'usine) : l'écart réel de sortie entre micros est conservé. Allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
-| **PEAK PROTECT** | Limite douce à -1 dBFS. |
-| **VOICE 1-2-3** | Voix des Fishman Fluence (actives seulement avec un Fluence). |
+| Bouton **Level Match** | Éteint (réglage d'usine) : l'écart réel de sortie entre micros est conservé. Allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
+| Bouton **Peak Protect** | Limite douce à -1 dBFS. |
+| Sélecteur **Voice 1 / 2 / 3** | Voix des Fishman Fluence (sans effet sur les autres micros). |
 | Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. |
-| Footswitch **A / B** | Bascule entre les deux jeux de micros cibles (anneau allumé = jeu B). |
+| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (anneau : A éteint, B à moitié, C allumé). Le jeu C est vide (guitare brute) dans les presets d'usine. |
 | Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
 
 Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assigné d'usine. Fenêtre 60 / 75 / 100 % (jusqu'à 150 %), réglage Glow 25 à 100 %.
@@ -72,10 +73,11 @@ Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assig
 
 JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publiée à chaque version). Anti-gel v2 appliqué (rendu logiciel sous Windows, caches reconstruits par le timer, aucun appel à l'hôte depuis le thread audio).
 
-`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du profil par écoute sur un jeu simulé passé dans trois micros connus (quatre micros, du humbucker chargé au simple bobinage : réponse retrouvée à 1,6 dB près), captures dans `design/`. `tools/hosttest` charge le VST3 compilé comme un DAW et mesure l'effet de chaque micro sur une DI. `tools/art/make_art.py` génère le fond, les pièces photo et `Layout.h`.
+`tools/render` compile le processeur et la fenêtre sous Linux : test du filtre contre le modèle (écart < 0,05 dB), test du profil par écoute sur un jeu simulé passé dans trois micros connus (quatre micros, du humbucker chargé au simple bobinage : réponse retrouvée à 1,6 dB près), captures dans `design/`. `tools/hosttest` charge le VST3 compilé comme un DAW et mesure l'effet de chaque micro sur une DI. La façade « skin rouge » (plaque, sprites, reflets des écrans) et ses repères sont dans `assets/` et `design/skin_red/` ; `Layout.h` reprend `LayoutSkin.h`. Police Orbitron (OFL) pour les graduations et l'écran des presets.
 
 ## Historique
 
+- **1.8.0** : nouvelle façade rouge pailletée (plaque, sprites des potards, sélecteurs, boutons et footswitches, écran des presets, VU-mètres) ; trois jeux A / B / C ; sélecteurs 6 / 7 cordes, simple / humbucker, passif / actif qui filtrent l'écran de choix des micros.
 - **1.7.0** : choix du micro cible sur un écran séparé (marques / modèles) à la place du tambour ; bouton CALIBRATE dans l'écran, la touche CAL quitte la façade.
 - **1.6.0** : plus de brillance pour les simples bobinages (bosse de présence par type : Strat, Tele, P-90 ; plafond de correction porté à +24 dB vers un simple bobinage).
 - **1.5.0** : ouverture sur le preset Default, sans micro cible (la guitare passe brute) ; choix « None (source) » pour chaque emplacement.

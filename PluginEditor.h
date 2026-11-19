@@ -9,27 +9,6 @@
 //==============================================================================
 // Tambour de selection : cylindre vertical centre sur la zone qui l'ouvre, molette puis clic, Entree / Echap.
 //==============================================================================
-class DrumSelector : public juce::Component
-{
-public:
-    DrumSelector (juce::StringArray items, int current, juce::Rectangle<float> anchor, juce::Colour accent, juce::Typeface::Ptr face,
-                  std::function<void (int)> onChoose);
-    void paint (juce::Graphics&) override;
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    bool keyPressed (const juce::KeyPress&) override;
-    std::function<void()> onClose;
-    float unit = 1.0f;
-private:
-    juce::Rectangle<float> box() const;
-    void choose();
-    juce::StringArray items; int sel; float scroll; juce::Rectangle<float> anchor; juce::Colour accent; juce::Typeface::Ptr face;
-    std::function<void (int)> onChoose;
-    float dragY0 = 0, scroll0 = 0; bool dragged = false;
-};
-
 //==============================================================================
 class CoilminesEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
@@ -38,6 +17,7 @@ public:
     ~CoilminesEditor() override;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void parentHierarchyChanged() override;
     void visibilityChanged() override;
@@ -50,7 +30,7 @@ public:
     static constexpr float baseW = layout::frameW, baseH = layout::frameH;
     static constexpr int defaultH = 495, maxH = 1114;          // format double : 60 % = 495 (minimum), 100 % = 743, jusqu'a 150 %
     static constexpr int numSizes = 3;
-    static constexpr int numWatch = 16;
+    static constexpr int numWatch = 21;
     static int sizeHeight (int idx);
     void setScaledHeight (int h);
     void forceRenderScale (float sc) { forcedScale = sc; rebuildCaches (sc); }
@@ -66,7 +46,7 @@ public:
 private:
     enum HitKind { hNone, hPresetPrev, hPresetName, hPresetNext, hPosUp, hPosDown, hMatch, hPeak, hVoice, hCal, hFsAB, hFsBypass, hTarget,
                    hCalGuitar, hCalSaveAs, hCalKeepAs, hCalPos, hCalMode, hCalStart, hCalNext, hCalCancel, hCalKeep, hCalRetry, hCalClose,
-                   hCalOpen, hPickSet, hPickPos, hPickBrand, hPickModel, hPickCancel, hPickSelect };
+                   hCalOpen, hSwitch, hPickSet, hPickPos, hPickBrand, hPickModel, hPickCancel, hPickSelect };
     struct Hit { HitKind kind = hNone; int a = -1, b = 0; };
     Hit hitAt (juce::Point<float> u) const;
     int learnIndexForHit (const Hit&) const;
@@ -90,8 +70,8 @@ private:
                     juce::Colour c, bool dashed, bool glow);
     void drawCalibration (juce::Graphics&);
     void drawPresetBar (juce::Graphics&);
-    void drawControls (juce::Graphics&);
-    void drawFootRing (juce::Graphics&, juce::Point<float> c, float level, bool pressed);
+    void drawFacade (juce::Graphics&);
+    void drawReadouts (juce::Graphics&);
 
     // panneau de calibrage
     juce::Rectangle<float> profCardRect (int m) const;
@@ -106,7 +86,6 @@ private:
     void showContextMenu (int learnIdx);
     void showPresetMenu();
     void askSavePreset();
-    void openTargetDrum();
     void toggleParam (const char* id);
     void setChoice (const char* id, int idx);
     juce::String statusText (const juce::String& id) const;
@@ -116,8 +95,9 @@ private:
     CoilminesProcessor& proc;
     NineHandsMenu::MenuLnf menuLnf;
     NineHandsWindow::HostLock hostLock;
-    juce::Typeface::Ptr boldFace, medFace;
-    juce::Image background, bgScaled, togUp, togMid, togDn, keyUp, keyDn, calUp, calDn;
+    juce::Typeface::Ptr boldFace, medFace, orbFace;
+    juce::Image plate, plateScaled, glass, glassScaled;           // skin rouge : plaque complete et reflets des ecrans
+    juce::Image switchImg[5][3], btnImg[2][3], btnLed[2], fsImg[2][2], fsLed[2], arrowImg[2];
     std::unique_ptr<juce::Drawable> logo;
 
     struct PrintItem { juce::Path path; juce::Colour col; };
@@ -139,14 +119,15 @@ private:
     float vuIn = 0, vuOut = 0, drawnVuIn = -1, drawnVuOut = -1, fsLevel = 0, abLevel = 0, drawnFs = -1, drawnAB = -1, drawnProg = -1;
     int hoverPreset = 0, glowPercent = 100;
     Hit pressedHit;
-    std::unique_ptr<DrumSelector> drum;
     int lastMidi = 0, midiFlash = 0;
 
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
 
     // ecran de choix du micro cible : marques a gauche, modeles a droite
     struct BrandGroup { juce::String name; juce::Array<int> items; };   // items = index dans targetList()
-    static const std::vector<BrandGroup>& brandGroups();
+    std::vector<BrandGroup> brandGroups() const;
+    bool pickupPassesFilters (int targetIdx) const;
+    void pickerSync();
     void drawPicker (juce::Graphics&);
     juce::Rectangle<float> calOpenRect() const;          // bouton CALIBRATE de l'ecran principal
     juce::Rectangle<float> calCloseRect() const;         // bouton CLOSE du panneau de calibrage
@@ -154,7 +135,8 @@ private:
     const char* pickSlotId() const;
     int pickVisibleRows() const;
     bool pickOpen = false; int pickSet = 0, pickPos = 1, pickBrand = 0, pickScroll = 0;
-    int pickSaved[5] = { 0, 0, 0, 0, 0 };                // aBridge, aNeck, bBridge, bNeck, setB a l'ouverture
+    int pickSaved[7] = {};                               // 6 emplacements + jeu actif a l'ouverture (CANCEL)
+    static constexpr const char* pickIds[6] = { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoilminesEditor)
 };
