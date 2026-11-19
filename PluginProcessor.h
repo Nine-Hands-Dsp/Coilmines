@@ -45,7 +45,10 @@ public:
     static const juce::Array<int>& targetList();               // indices du catalogue proposes comme cibles
     static juce::String pickupLabel (int catIndex, bool withPos = true);
     static int targetIndexOf (const char* id);                  // position dans targetList() ; "NONE" -> noneIndex()
-    static int noneIndex() { return targetList().size(); }     // choix « None (source) » : aucun micro cible
+    static int noneIndex() { return targetList().size(); }
+    static int migrateTargetIndex (int idx, int oldSize);   // ancien catalogue plus petit : son « None » redevient None
+    // apercu de l'ecran de choix : reponse (dB, 0 a 500 Hz) d'un micro du catalogue (-1 = micro d'origine) monte dans la guitare
+    std::vector<double> pickupCurve (int catIndex, int position, const std::vector<double>& freqs) const;
 
     // ---------------- presets ----------------
     static int getNumFactoryPresets();

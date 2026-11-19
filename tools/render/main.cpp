@@ -448,6 +448,17 @@ int main (int argc, char** argv)
             std::cout << "CALIBRATE (clics reels) : " << (bad == 0 ? "OK" : "ECHECS " + String (bad)) << std::endl;
             failures += bad;
         }
+        {   // projet d'avant les Bare Knuckle 7 cordes (catalogue de 57 cibles) : son « None » doit rester None
+            MemoryBlock mb; proc.getStateInformation (mb);
+            auto xml = AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+            xml->setAttribute ("catalogTargets", 57);
+            for (auto* pe : xml->getChildIterator()) if (pe->getStringAttribute ("id") == "aBridge") pe->setAttribute ("value", 57);
+            MemoryBlock mb2; AudioProcessor::copyXmlToBinary (*xml, mb2);
+            CoilminesProcessor p3; p3.setStateInformation (mb2.getData(), (int) mb2.getSize());
+            const bool okMig = roundToInt (p3.plain ("aBridge")) == CoilminesProcessor::noneIndex();
+            std::cout << "MIGRATION catalogue 57 -> " << CoilminesProcessor::noneIndex() << " : " << (okMig ? "OK" : "ECHEC") << std::endl;
+            if (! okMig) ++failures;
+        }
         // ouverture d'une nouvelle instance : preset Default, aucun micro cible
         CoilminesProcessor fresh; fresh.setPlayConfigDetails (1, 2, sr, bs); fresh.prepareToPlay (sr, bs); pump (5);
         std::unique_ptr<AudioProcessorEditor> ed3 (fresh.createEditor());
