@@ -19,6 +19,9 @@ for k, c in cx.items():
     labels.append((k + '_bottom', c - 135, c + 135, BOT))
 labels.append(('pickup_mid', 1205, 1275, MID))
 labels.append(('voice_mid', 1785, 1830, MID))
+labels.append(('bypass', 160, 430, TOP))
+for k, (x0, x1) in (('abc_a', (1945, 2003)), ('abc_b', (2028, 2086)), ('abc_c', (2111, 2170))):
+    labels.append((k, x0, x1, TOP))
 for k, c in (('match', 243), ('peak', 2107)):
     labels.append((k + '_top', c - 110, c + 110, BTOP))
     labels.append((k + '_bottom', c - 110, c + 110, BBOT))

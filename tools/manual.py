@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.1"
+VERSION = "1.9.2"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -148,18 +148,18 @@ def story():
             ["4", "Courbe", "correction du jeu actif (trait plein) et des deux autres jeux (tirets, pointillés)"],
             ["5", "CALIBRATE", "ouvre le calibrage (CLOSE pour revenir à la courbe) ; rouge tant que le micro n'est pas calibré, vert une fois le profil gardé"],
             ["6", "VU-mètre gauche", "niveau de la DI (entrée) ; ambre près de 0 dBFS, rouge à la saturation"], ["7", "VU-mètre droit", "niveau de sortie, mêmes couleurs"],
-            ["8", "Level Match", "inscriptions éteintes (départ) : écart réel de sortie conservé ; allumées : niveau perçu égalisé entre micros"],
-            ["9", "Peak Protect", "inscriptions allumées : limite douce à −1 dBFS"],
+            ["8", "Level / Match", "Level allumé (départ) : écart réel de sortie conservé ; Match allumé : niveau perçu égalisé entre micros"],
+            ["9", "Peak / Protect", "Protect allumé : limite douce à −1 dBFS ; Peak allumé : pas de limite"],
             ["10", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"],
             ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
             ["13", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["14", "OUTPUT", "−12 à +12 dB"],
-            ["15", "Footswitch BYPASS", "effet / bypass (anneau allumé = Coilmines actif)"],
+            ["15", "Footswitch BYPASS", "effet / bypass : anneau et inscription BYPASS allumés quand Coilmines est actif"],
             ["16", "6 Strings / 7 Strings", "filtre de la liste des micros : versions 6 ou 7 cordes"],
             ["17", "Single Coil / Humbucker", "filtre : simples bobinages (Strat, Tele, P-90) ou humbuckers"],
             ["18", "Pickup 1 / 1+2 / Pickup 2", "position du sélecteur de la guitare : chevalet, les deux, manche"],
             ["19", "Passive / Active", "filtre : micros passifs ou actifs (EMG, Fishman)"],
             ["20", "Voice 1 / 2 / 3", "voix des Fishman Fluence (sans effet sur les autres micros : la pastille le rappelle)"],
-            ["21", "Footswitch A / B / C", "jeu A, B ou C de micros cibles, chaque appui passe au suivant ; la lettre du jeu actif est soulignée d'une LED, l'anneau s'allume à chaque changement"]]
+            ["21", "Footswitch A / B / C", "jeu A, B ou C de micros cibles, chaque appui passe au suivant ; seule la lettre du jeu actif s'allume, l'anneau s'allume un instant à chaque changement"]]
     f.append(Spacer(1, 3 * mm)); f.append(table(rows, [10 * mm, 36 * mm, W - 46 * mm], small=True))
     f.append(PageBreak())
     f.append(P("4. Le principe", "h1"))
@@ -190,11 +190,11 @@ def story():
                  ("MAGNET", "Vers la droite : aimant plus fort, un peu plus de niveau (jusqu'à +2,5 dB) et une légère saturation paire. Vers la gauche : plus doux, moins de niveau."),
                  ("BODY / CHIME", "Corrections douces : BODY sur le grave (plateau sous 160 Hz), CHIME sur la brillance (plateau au-dessus de 4,2 kHz), ± 6 dB."),
                  ("OUTPUT", "Niveau final, ± 12 dB."),
-                 ("LEVEL MATCH", "Inscriptions Level / Match éteintes (au départ) : vous entendez l'écart réel de sortie entre les micros (un EMG 81 sort environ 6 dB plus fort, une Strat 5 dB plus faible), qui change l'attaque de l'ampli : c'est la différence qui s'entend le plus dans un son saturé. Inscriptions allumées : Coilmines égalise le niveau perçu, pour comparer les timbres seuls."),
-                 ("PEAK PROTECT", "Inscriptions Peak / Protect allumées : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
+                 ("LEVEL / MATCH", "Level allumé (au départ) : vous entendez l'écart réel de sortie entre les micros (un EMG 81 sort environ 6 dB plus fort, une Strat 5 dB plus faible), qui change l'attaque de l'ampli : c'est la différence qui s'entend le plus dans un son saturé. Match allumé : Coilmines égalise le niveau perçu, pour comparer les timbres seuls."),
+                 ("PEAK / PROTECT", "Protect allumé : limite douce à −1 dBFS, pour que les gros micros ne saturent pas le plugin suivant.")]:
         f.append(P(h, "h2")); f.append(P(x))
     f.append(P("7. Calibrage (bouton CALIBRATE)", "h1"))
-    f.append(P("Le bouton <b>CALIBRATE</b>, dans l'écran (à côté de l'état du micro d'origine, et en haut de l'écran de choix des micros), ouvre le profil du micro ; <b>CLOSE</b>, en haut à droite, revient à la courbe. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
+    f.append(P("Le bouton <b>CALIBRATE</b>, en haut à droite de l'écran (et de l'écran de choix des micros), ouvre le profil du micro ; <b>CLOSE</b>, en haut à droite, revient à la courbe. Aucune mesure au multimètre : tout se fait par l'audio, et le profil s'enregistre avec la guitare."))
     f.append(P("Guitares enregistrées", "h2"))
     f.append(P("En haut du calibrage, <b>GUITAR</b> affiche la guitare active ; un clic sur son nom ouvre le menu des guitares (aussi dans clic droit &gt; <b>Guitar</b>) : choisir une guitare enregistrée, <b>Save</b> (enregistrer la guitare active), <b>Save as</b> (l'enregistrer sous un nouveau nom ; aussi le bouton <b>SAVE AS</b> à côté du nom), <b>Rename</b>, <b>New guitar</b> (valeurs par défaut, sans profil) et <b>Delete</b>. Chaque profil gardé (KEEP) est enregistré aussitôt dans la guitare active. Le projet retient la guitare utilisée et la recharge à l'ouverture. Les fichiers (<i>.coilguitar</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/Guitars</i> : on peut les copier d'un ordinateur à l'autre."))
     f.append(P("Profil par le jeu : QUICK, STANDARD, EXPERT", "h2"))
@@ -221,7 +221,7 @@ def story():
                       img("cal_earbud.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(P("Vérifié par simulation : sur un micro de 6,1 H, 425 pF et 380 kΩ de pertes, le balayage retrouve 6,11 H, 424 pF et 381 kΩ.", "small"))
     f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
-    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc de BYPASS est allumé quand l'effet est actif ; celui de A / B / C s'allume un instant à chaque changement, et une LED souligne la lettre du jeu actif au-dessus du footswitch. Le halo des anneaux, des boutons, des jauges et des VU-mètres se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
+    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc de BYPASS est allumé quand l'effet est actif ; celui de A / B / C s'allume un instant à chaque changement, et seule la lettre du jeu actif s'allume au-dessus du footswitch. Le halo des anneaux, des boutons, des jauges et des VU-mètres se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un sélecteur, un bouton ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
                   "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI ; pour A / B / C, chaque appui passe au jeu suivant.",
                   "<b>Program Change</b> 1 : Default ; 2 et suivants : presets utilisateur, dans l'ordre alphabétique. Tous les paramètres sont automatisables.",

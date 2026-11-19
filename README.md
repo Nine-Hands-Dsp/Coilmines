@@ -31,13 +31,13 @@ Dans Reaper : placer Coilmines en premier sur la piste guitare, avant les pédal
 | **MAGNET** | Aimant plus fort : un peu plus de niveau et une légère saturation paire. |
 | **BODY / CHIME** | Graves (160 Hz) et brillance (4,2 kHz), ± 6 dB. |
 | **OUTPUT** | Niveau de sortie, ± 12 dB. |
-| Bouton **Level Match** | Inscriptions éteintes (au départ) : l'écart réel de sortie entre micros est conservé. Allumées : niveau perçu égalisé, pour comparer les timbres seuls. |
-| Bouton **Peak Protect** | Inscriptions allumées : limite douce à -1 dBFS. |
+| Bouton **Level / Match** | Level allumé (au départ) : l'écart réel de sortie entre micros est conservé. Match allumé : niveau perçu égalisé, pour comparer les timbres seuls. |
+| Bouton **Peak / Protect** | Protect allumé : limite douce à -1 dBFS ; Peak allumé : pas de limite. |
 | Sélecteur **Voice 1 / 2 / 3** | Voix des Fishman Fluence (sans effet sur les autres micros). |
 | Écran : **CALIBRATE** | Ouvre le calibrage et le profil par écoute (voir plus bas) ; CLOSE pour revenir. Rouge tant que le micro n'est pas calibré, vert ensuite. |
 | **Presets** | Pas de presets d'usine : Default (guitare brute) au départ, puis presets utilisateur (Save, Delete, Load) ; VU-mètres ambre près de 0 dBFS et rouges à la saturation. |
-| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (une LED souligne la lettre du jeu actif ; l'anneau s'allume à chaque changement). |
-| Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms). |
+| Footswitch **A / B / C** | Passe au jeu suivant : trois micros à comparer en basculant, on garde celui sur lequel on s'arrête (seule la lettre du jeu actif s'allume ; l'anneau s'allume à chaque changement). |
+| Footswitch **BYPASS** | Coupe l'effet (fondu de 20 ms) ; l'inscription BYPASS est allumée quand Coilmines est actif. |
 
 Tout se pilote en MIDI Learn (clic droit sur une commande), aucun CC n'est assigné d'usine. Fenêtre 60 / 75 / 100 % (jusqu'à 150 %), réglage Glow 25 à 100 %.
 
@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.2** : Level ou Match, Peak ou Protect : un seul mot allumé selon le mode ; CALIBRATE en haut à droite de l'écran ; inscription BYPASS allumée quand l'effet est actif ; A / B / C : seule la lettre du jeu actif s'allume (plus de trait).
 - **1.9.1** : les inscriptions des sélecteurs et des boutons s'allumaient à moitié (seule la zone de la commande était repeinte) : la zone repeinte couvre maintenant les textes.
 - **1.9.0** : Pickup 1 = chevalet, Pickup 2 = manche ; presets d'usine retirés (Default + presets utilisateur, avec Delete) ; Level Match et Peak Protect sans lumière, leurs inscriptions s'allument quand le mode est actif, comme celles des sélecteurs ; VU-mètres ambre puis rouges à la saturation ; badge PROFILED retiré, CALIBRATE à sa place, rouge puis vert une fois calibré.
 - **1.8.5** : Bare Knuckle en 7 cordes (Aftermath, Juggernaut, Nailbomb, Painkiller, Warpig, Ragnarok) et Painkiller manche ; courbe du micro choisi comparée à la tienne en bas à droite de l'écran de choix ; anciens projets et presets : « None » conservé malgré le catalogue agrandi.
