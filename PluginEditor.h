@@ -47,6 +47,7 @@ public:
     bool isPickOpen() const { return pickOpen; }
     int pickBrandForTest() const { return pickBrand; }
     void setPickBrandForTest (int b) { pickBrand = b; pickFromSwitch = false; }
+    juce::String pickBrandNameForTest() const { const auto gr = brandGroups(); return pickBrand < (int) gr.size() ? gr[(size_t) pickBrand].name : juce::String(); }
     juce::Rectangle<float> debugSwitchArea (int i) const { return switchArea (i); }
     bool statusShownForTest() const { return statusAlpha > 0.5f; }
     int calModeSel() const { return calMode; }
@@ -152,7 +153,10 @@ private:
     mutable int filterMask = 7;                          // filtres reellement appliques (un filtre qui viderait la liste est ignore)
     void pickerSync();
     bool pickFromSwitch = false;
-    int lastPickerPz = -1;           // derniere position du selecteur Pickup vue par l'ecran de choix     // ecran ouvert / filtre par un selecteur : curseur sur la premiere marque
+    int lastPickerPz = -1;           // derniere position du selecteur Pickup vue par l'ecran de choix
+    bool pickKeepBrand = false;      // selecteur Pickup : rester dans la marque parcourue
+    mutable juce::String pickBrandName;
+    bool pickBoth() const { return juce::roundToInt (proc.plain ("position")) == 1; }   // Pickup 1+2 : chevalet et manche listes
     void drawPicker (juce::Graphics&);
     juce::Rectangle<float> calOpenRect() const;          // bouton CALIBRATE de l'ecran principal
     juce::Rectangle<float> calCloseRect() const;         // bouton CLOSE du panneau de calibrage
