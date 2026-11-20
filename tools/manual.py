@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.10"
+VERSION = "1.9.11"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -145,7 +145,7 @@ def story():
             ["1", "Écran des presets", "preset en cours, flèches précédent / suivant, clic = menu ; valeurs en direct pendant un réglage"],
             ["2", "SOURCE", "micro d'origine de la guitare et sa position"],
             ["3", "TARGET", "micro cible du jeu actif ; clic : écran de choix, marques à gauche, modèles à droite"],
-            ["4", "Courbe", "correction du jeu actif (trait plein) et des deux autres jeux (tirets, pointillés)"],
+            ["4", "Courbe", "correction du jeu actif (trait plein) et des deux autres jeux (tirets, points), chaque jeu dans sa couleur : A rouge, B ambre, C bleu"],
             ["5", "CALIBRATE", "ouvre le calibrage (CLOSE pour revenir à la courbe) ; rouge tant que le micro n'est pas calibré, vert une fois le profil gardé"],
             ["6", "VU-mètre gauche", "niveau de la DI (entrée) ; ambre près de 0 dBFS, rouge à la saturation"], ["7", "VU-mètre droit", "niveau de sortie, mêmes couleurs"],
             ["8", "Level / Match", "Level allumé (départ) : écart réel de sortie conservé ; Match allumé : niveau perçu égalisé entre micros"],
