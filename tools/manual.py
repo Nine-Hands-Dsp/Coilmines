@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.5"
+VERSION = "1.9.6"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -153,7 +153,7 @@ def story():
             ["10", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"],
             ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
             ["13", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["14", "OUTPUT", "−12 à +12 dB"],
-            ["15", "Footswitch BYPASS", "effet / bypass : anneau et inscription BYPASS allumés quand Coilmines est actif ; en bypass, toutes les lumières s'éteignent (inscriptions, jauges, VU-mètres) et l'écran s'assombrit"],
+            ["15", "Footswitch BYPASS", "effet / bypass : en bypass, l'anneau et l'inscription BYPASS s'allument et toutes les autres lumières s'éteignent (inscriptions, jauges, VU-mètres), l'écran s'assombrit ; Coilmines actif, BYPASS est éteint"],
             ["16", "6 Strings / 7 Strings", "filtre de la liste des micros : versions 6 ou 7 cordes"],
             ["17", "Single Coil / Humbucker", "filtre : simples bobinages (Strat, Tele, P-90) ou humbuckers"],
             ["18", "Pickup 1 / 1+2 / Pickup 2", "position du sélecteur de la guitare : chevalet, les deux, manche"],
@@ -221,7 +221,7 @@ def story():
                       img("cal_earbud.png", 78 * mm)]], colWidths=[W - 82 * mm, 82 * mm], style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)]))
     f.append(P("Vérifié par simulation : sur un micro de 6,1 H, 425 pF et 380 kΩ de pertes, le balayage retrouve 6,11 H, 424 pF et 381 kΩ.", "small"))
     f.append(P("8. Footswitchs, MIDI et fenêtre", "h1"))
-    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc de BYPASS est allumé quand l'effet est actif ; celui de A / B / C s'allume un instant à chaque changement, et seule la lettre du jeu actif s'allume au-dessus du footswitch. Le halo des anneaux, des boutons, des jauges et des VU-mètres se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
+    f += bullets(["<b>BYPASS</b> : clic sur le footswitch de gauche (fondu de 20 ms). <b>A / B / C</b> : clic sur celui de droite, chaque appui passe au jeu suivant. L'anneau blanc et l'inscription BYPASS s'allument quand le bypass est engagé ; celui de A / B / C s'allume un instant à chaque changement, et seule la lettre du jeu actif s'allume au-dessus du footswitch. Le halo des anneaux, des boutons, des jauges et des VU-mètres se règle dans clic droit &gt; <b>Glow intensity</b> (25, 50, 75 ou 100 %).",
                   "<b>MIDI Learn</b> : aucune commande n'a de CC par défaut. Clic droit sur un potard, un sélecteur, un bouton ou un footswitch &gt; <b>MIDI Learn</b>, puis bougez la pédale d'expression ou appuyez sur le bouton MIDI ; la barre confirme (ex. <i>MORPH = CC 11</i>). <b>Clear MIDI</b> retire une assignation.",
                   "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI ; pour A / B / C, chaque appui passe au jeu suivant.",
                   "<b>Program Change</b> 1 : Default ; 2 et suivants : presets utilisateur, dans l'ordre alphabétique. Tous les paramètres sont automatisables.",
