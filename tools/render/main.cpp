@@ -446,6 +446,7 @@ int main (int argc, char** argv)
                 c2->pressAt (layout::switches[0].r.getCentre().translated (0, -25));     // 6 Strings (en haut)
                 for (int k = 0; k < 12; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
                 check (c2->isPickOpen(), "selecteur filtre -> ecran de choix");
+                check (c2->pickBrandForTest() == 0, "selecteur filtre -> curseur sur la premiere marque");
                 check (c2->statusShownForTest(), "ligne d'etat apres un selecteur");
                 snap (*c2, out.getChildFile ("capture_ui_switch_status.png"));
                 c2->closePicker (true);
