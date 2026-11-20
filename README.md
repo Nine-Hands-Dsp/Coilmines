@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.9** : le sélecteur Pickup garde la marque parcourue dans l'écran de choix (liste des modèles remise en haut) ; en Pickup 1+2, chaque marque liste ses micros chevalet puis manche, un clic règle l'emplacement correspondant, et la courbe et le bas de l'écran montrent les deux.
 - **1.9.8** : le sélecteur Pickup ramène aussi le curseur de l'écran de choix sur la première marque ; en bypass, l'écran de choix des micros et le calibrage s'éteignent aussi (seul BYPASS reste allumé).
 - **1.9.7** : ligne d'état sans tremblement : chiffres à chasse fixe et police réduite proprement au lieu d'un écrasement qui variait à chaque valeur ; le texte se met à jour à chaque message.
 - **1.9.6** : footswitch BYPASS : l'anneau et l'inscription BYPASS s'allument quand le bypass est engagé (tout le reste s'éteint) et s'éteignent quand Coilmines est actif.

@@ -902,6 +902,11 @@ void CoilminesEditor::showMessage (const String& s, double ms) { statusLine = s;
 void CoilminesEditor::timerCallback()
 {
     const double now = Time::getMillisecondCounterHiRes();
+    if (pickOpen && roundToInt (proc.plain ("position")) == lastPickerPz)
+    {   // marque parcourue, retenue tant que le selecteur Pickup ne bouge pas (il change la liste des marques)
+        const auto gr = brandGroups();
+        if (pickBrand < (int) gr.size()) pickBrandName = gr[(size_t) pickBrand].name;
+    }
     if (getPeer() != lastPeer || now - lastRendererCheckMs > 1000.0) { lastRendererCheckMs = now; useSoftwareRenderer(); }
     hostLock.track (*this);
     if (resizeSettle > 0 && --resizeSettle == 0) rebuildCaches();
@@ -945,7 +950,7 @@ void CoilminesEditor::timerCallback()
     {
         // le selecteur Pickup bouge : l'ecran de choix suit (Pickup 1 = chevalet, Pickup 2 = manche ; 1+2 garde l'emplacement edite)
         const int pz = roundToInt (proc.plain ("position"));
-        if (pz != lastPickerPz) { lastPickerPz = pz; pickFromSwitch = true; }   // selecteur Pickup : curseur sur la premiere marque
+        if (pz != lastPickerPz) { lastPickerPz = pz; pickKeepBrand = true; }   // selecteur Pickup : on reste dans la marque, liste en haut
         if (pz != 1) pickPos = pz == 2 ? 1 : 0;
         pickerSync(); askRepaintUnits (layout::mainScreen);
     }
@@ -1172,7 +1177,10 @@ void CoilminesEditor::pressAt (Point<float> u)
             pickerSelectBrand (h.a);
             if (h.a == (int) brandGroups().size()) setChoice (pickSlotId(), CoilminesProcessor::noneIndex());
             break;
-        case hPickModel:  pickFromSwitch = false; setChoice (pickSlotId(), h.a); repaint(); break;
+        case hPickModel:
+            pickFromSwitch = false;
+            if (pickBoth()) pickPos = coil::pickups[CoilminesProcessor::targetList()[h.a]].pos == 2 ? 1 : 0;   // 1+2 : chevalet ou manche selon le micro
+            setChoice (pickSlotId(), h.a); repaint(); break;
         case hPickCancel: closePicker (false); break;
         case hPickAll:    toggleParam ("fOn"); break;      // la liste se resynchronise au tick suivant
         case hPickSelect: closePicker (true); break;
@@ -1267,7 +1275,8 @@ bool CoilminesEditor::pickupPassesFilters (int targetIdx, int mask) const
     const bool seven = d.strings == 7, active = d.kind != 0;
     const bool single = d.kind == 0 && (t == "SC" || t == "TB" || t == "TN" || t == "P90");
     // la liste ne montre que les micros de l'emplacement edite : chevalet (Pickup 1) ou manche (Pickup 2)
-    if (d.pos != (pickPos == 0 ? 0 : 2)) return false;
+    if (pickBoth()) { if (d.pos != 0 && d.pos != 2) return false; }     // Pickup 1+2 : chevalet et manche de chaque marque
+    else if (d.pos != (pickPos == 0 ? 0 : 2)) return false;
     return ((mask & 1) == 0 || seven == (proc.plain ("fStrings") > 0.5f))
         && ((mask & 2) == 0 || single == (proc.plain ("fCoil") < 0.5f))
         && ((mask & 4) == 0 || active == (proc.plain ("fActive") > 0.5f));
@@ -1296,6 +1305,13 @@ std::vector<CoilminesEditor::BrandGroup> CoilminesEditor::brandGroups() const
         if (g == nullptr) { gr.push_back ({ b, {} }); g = &gr.back(); }
         g->items.add (i);
     }
+    if (pickBoth())
+        for (auto& x : gr)
+        {
+            Array<int> br, nk;
+            for (int i : x.items) (coil::pickups[l[i]].pos == 2 ? br : nk).add (i);
+            x.items = br; x.items.addArray (nk);
+        }
     return gr;
 }
 
@@ -1308,6 +1324,13 @@ void CoilminesEditor::pickerSync()
     pickScroll = 0;
     for (size_t b = 0; b < gr.size(); ++b)
         if (const int k = gr[b].items.indexOf (cur); k >= 0) { pickBrand = (int) b; pickScroll = jmax (0, k - pickVisibleRows() + 1); }
+    if (pickKeepBrand)
+    {   // selecteur Pickup : on reste dans la marque parcourue (si elle a des micros pour la nouvelle position), liste remise en haut
+        pickKeepBrand = false;
+        for (size_t b = 0; b < gr.size(); ++b) if (gr[b].name == pickBrandName) { pickBrand = (int) b; pickScroll = 0; return; }
+        if (! gr.empty()) { pickBrand = 0; pickScroll = 0; }
+        return;
+    }
     if (pickFromSwitch && ! gr.empty() && pickBrand != 0)
     {   // ouvert ou filtre par un selecteur : le curseur se place toujours sur la premiere marque
         pickBrand = 0; pickScroll = 0;
@@ -1413,7 +1436,11 @@ void CoilminesEditor::drawPicker (Graphics& g)
     };
     // en-tete : jeu A / B, micro manche / chevalet, CALIBRATE
     for (int i = 0; i < 3; ++i) pill (pickRect (0, i), String::charToString ((juce_wchar) ('A' + i)), pickSet == i, 10.0f);
-    for (int i = 0; i < 2; ++i) pill (pickRect (1, i), i == 0 ? "NECK" : "BRIDGE", pickPos == i, 9.0f);
+    const bool both = pickBoth();
+    for (int i = 0; i < 2; ++i) pill (pickRect (1, i), i == 0 ? "NECK" : "BRIDGE", both || pickPos == i, 9.0f);
+    const char* slotIds[3][2] = { { "aNeck", "aBridge" }, { "bNeck", "bBridge" }, { "cNeck", "cBridge" } };
+    const int curN = roundToInt (proc.plain (slotIds[jlimit (0, 2, pickSet)][0])), curB = roundToInt (proc.plain (slotIds[jlimit (0, 2, pickSet)][1]));
+    const int noneI = CoilminesProcessor::noneIndex();
     pill (pickRect (7), "ALL PICKUPS", proc.plain ("fOn") < 0.5f, 9.0f);
     {
         const auto r = pickRect (2);
@@ -1478,7 +1505,7 @@ void CoilminesEditor::drawPicker (Graphics& g)
             const int ti = items[pickScroll + i];
             const auto& d = coil::pickups[l[ti]];
             const auto r = pickRect (4, i);
-            const bool sel = ti == cur;
+            const bool sel = both ? (ti == curB || ti == curN) : ti == cur;
             if (sel) highlight (r);
             g.setColour (Colours::white.withAlpha (0.035f)); g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), 1.0f);
             g.setColour (sel ? amber : white); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
@@ -1533,19 +1560,44 @@ void CoilminesEditor::drawPicker (Graphics& g)
             if (dashed) { Path d; const float dl[] = { 5.0f, 4.0f }; PathStrokeType (w).createDashedStroke (d, p, dl, 2); g.fillPath (d); }
             else g.strokePath (p, PathStrokeType (w, PathStrokeType::curved, PathStrokeType::rounded));
         };
-        const int posC = pickPos == 0 ? 0 : 2;
-        curve (proc.pickupCurve (-1, posC, fs), grey, true, 1.4f);
-        if (! none) curve (proc.pickupCurve (CoilminesProcessor::targetList()[cur], posC, fs), redAcc, false, 2.0f);
-        // legende
-        g.setColour (redAcc); g.drawLine (area.getX(), area.getY() + 6, area.getX() + 14, area.getY() + 6, 2.0f);
-        const String nm = none ? String ("NO TARGET") : String (coil::pickups[CoilminesProcessor::targetList()[cur]].model).toUpperCase();
-        drawText (g, nm, 7.5f, area.getX() + 20, area.getY() + 6.5f, redAcc, 0.14f, 1);
+        const auto& tl = CoilminesProcessor::targetList();
+        if (both)
+        {   // 1+2 : chevalet (rouge) et manche (blanc), chacun avec ton micro d'origine en tirets
+            curve (proc.pickupCurve (-1, 2, fs), redAcc.withAlpha (0.55f), true, 1.3f);
+            curve (proc.pickupCurve (-1, 0, fs), soft.withAlpha (0.45f), true, 1.3f);
+            if (curB < noneI) curve (proc.pickupCurve (tl[curB], 2, fs), redAcc, false, 2.0f);
+            if (curN < noneI) curve (proc.pickupCurve (tl[curN], 0, fs), soft, false, 2.0f);
+            g.setColour (redAcc); g.drawLine (area.getX(), area.getY() + 6, area.getX() + 14, area.getY() + 6, 2.0f);
+            drawText (g, "BRIDGE", 7.5f, area.getX() + 20, area.getY() + 6.5f, redAcc, 0.14f, 1);
+            g.setColour (soft); g.drawLine (area.getX() + 76, area.getY() + 6, area.getX() + 90, area.getY() + 6, 2.0f);
+            drawText (g, "NECK", 7.5f, area.getX() + 96, area.getY() + 6.5f, soft, 0.14f, 1);
+        }
+        else
+        {
+            const int posC = pickPos == 0 ? 0 : 2;
+            curve (proc.pickupCurve (-1, posC, fs), grey, true, 1.4f);
+            if (! none) curve (proc.pickupCurve (tl[cur], posC, fs), redAcc, false, 2.0f);
+            g.setColour (redAcc); g.drawLine (area.getX(), area.getY() + 6, area.getX() + 14, area.getY() + 6, 2.0f);
+            const String nm = none ? String ("NO TARGET") : String (coil::pickups[tl[cur]].model).toUpperCase();
+            drawText (g, nm, 7.5f, area.getX() + 20, area.getY() + 6.5f, redAcc, 0.14f, 1);
+        }
         for (int k = 0; k < 3; ++k) { g.setColour (grey); g.drawLine (area.getRight() - 96 + k * 6.0f, area.getY() + 6, area.getRight() - 92 + k * 6.0f, area.getY() + 6, 1.4f); }
         drawText (g, "YOUR PICKUP", 7.5f, area.getRight(), area.getY() + 6.5f, grey, 0.14f, 2);
     }
     // pied : micro choisi + CANCEL / SELECT
     const float x0 = s.getX() + 20;
-    if (none)
+    if (both)
+    {
+        auto nameOf = [&] (int t) { return t >= noneI ? String ("None") : String (coil::pickups[CoilminesProcessor::targetList()[t]].brand) + " " + coil::pickups[CoilminesProcessor::targetList()[t]].model; };
+        drawText (g, "B", 9.0f, x0, s.getBottom() - 32, redAcc, 0.1f, 1);
+        drawText (g, "N", 9.0f, x0, s.getBottom() - 14, soft, 0.1f, 1);
+        g.setFont (Font (FontOptions (medFace).withPointHeight (11.0f)));
+        g.setColour (pickPos == 1 ? amber : soft);
+        g.drawText (nameOf (curB), Rectangle<float> (x0 + 14, s.getBottom() - 41, 300, 18), Justification::centredLeft, true);
+        g.setColour (pickPos == 0 ? amber : soft);
+        g.drawText (nameOf (curN), Rectangle<float> (x0 + 14, s.getBottom() - 23, 300, 18), Justification::centredLeft, true);
+    }
+    else if (none)
     {
         g.setColour (amber); g.setFont (Font (FontOptions (medFace).withPointHeight (12.5f)));
         g.drawText ("None  (source pickup)", Rectangle<float> (x0, s.getBottom() - 42, 260, 20), Justification::centredLeft, true);

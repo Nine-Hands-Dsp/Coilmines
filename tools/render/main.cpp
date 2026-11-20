@@ -449,10 +449,17 @@ int main (int argc, char** argv)
                 check (c2->pickBrandForTest() == 0, "selecteur filtre -> curseur sur la premiere marque");
                 {   // selecteur Pickup bouge l'ecran ouvert : curseur ramene sur la premiere marque
                     c2->setPickBrandForTest (2);
+                    for (int k = 0; k < 3; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                    const String b0 = c2->pickBrandNameForTest();
                     const float pz0 = proc.plain ("position");
+                    proc.setParamValue ("position", 1.0f);          // Pickup 1+2 : chevalet et manche de la marque
+                    for (int k = 0; k < 6; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                    std::cout << "1+2 : marque " << b0 << " -> " << c2->pickBrandNameForTest() << std::endl;
+                    check (c2->pickBrandNameForTest() == b0, "selecteur Pickup -> on reste dans la marque parcourue");
+                    snap (*c2, out.getChildFile ("capture_picker_both.png"));
                     proc.setParamValue ("position", pz0 > 1.5f ? 0.0f : 2.0f);
                     for (int k = 0; k < 6; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
-                    check (c2->pickBrandForTest() == 0, "selecteur Pickup -> curseur sur la premiere marque");
+                    check (c2->pickBrandNameForTest() == b0, "selecteur Pickup (retour) -> meme marque");
                     proc.setParamValue ("footswitch", 0.0f);
                     for (int k = 0; k < 4; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
                     snap (*c2, out.getChildFile ("capture_picker_bypass.png"));
