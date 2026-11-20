@@ -1145,7 +1145,7 @@ void CoilminesEditor::pressAt (Point<float> u)
             setChoice (switchParam[h.a], h.b); askRepaintUnits (switchArea (h.a));
             if (h.a == 0 || h.a == 1 || h.a == 3)
             {   // un selecteur filtre bouge : les filtres s'appliquent et l'ecran de choix des micros s'ouvre
-                setChoice ("fOn", 1);
+                setChoice ("fOn", 1); pickFromSwitch = true;
                 if (! pickOpen && ! calOpen) openPicker(); else if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
             }
             break;
@@ -1153,7 +1153,7 @@ void CoilminesEditor::pressAt (Point<float> u)
         case hPeak:       toggleParam ("peak"); askRepaintUnits (buttonArea (1)); break;
         case hCalOpen:    closePicker (true); openCalibration(); break;
         case hCalClose:   calOpen = false; if (proc.calState.load() == CoilminesProcessor::calListening || proc.calState.load() == CoilminesProcessor::calSweeping) proc.cancelProfile(); repaint(); break;
-        case hTarget:     openPicker(); break;
+        case hTarget:     pickFromSwitch = false; openPicker(); break;
         case hPickSet:
         {
             pickSet = h.a;
@@ -1166,10 +1166,11 @@ void CoilminesEditor::pressAt (Point<float> u)
             pickerSync(); repaint(); break;
         }
         case hPickBrand:
+            pickFromSwitch = false;
             pickerSelectBrand (h.a);
             if (h.a == (int) brandGroups().size()) setChoice (pickSlotId(), CoilminesProcessor::noneIndex());
             break;
-        case hPickModel:  setChoice (pickSlotId(), h.a); repaint(); break;
+        case hPickModel:  pickFromSwitch = false; setChoice (pickSlotId(), h.a); repaint(); break;
         case hPickCancel: closePicker (false); break;
         case hPickAll:    toggleParam ("fOn"); break;      // la liste se resynchronise au tick suivant
         case hPickSelect: closePicker (true); break;
@@ -1203,6 +1204,7 @@ void CoilminesEditor::mouseDrag (const MouseEvent& e)
     if (p != roundToInt (proc.plain (switchParam[pressedHit.a])))
     {
         setChoice (switchParam[pressedHit.a], p); askRepaintUnits (switchArea (pressedHit.a));
+        if (pressedHit.a == 0 || pressedHit.a == 1 || pressedHit.a == 3) pickFromSwitch = true;
         if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
     }
 }
@@ -1246,7 +1248,7 @@ void CoilminesEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetai
         setChoice (switchParam[h.a], valueForSwitch (h.a, vis));
         if (h.a == 0 || h.a == 1 || h.a == 3)
         {
-            setChoice ("fOn", 1);
+            setChoice ("fOn", 1); pickFromSwitch = true;
             if (! pickOpen && ! calOpen) openPicker(); else if (pickOpen) { pickerSync(); askRepaintUnits (layout::mainScreen); }
         }
     }
@@ -1304,6 +1306,10 @@ void CoilminesEditor::pickerSync()
     pickScroll = 0;
     for (size_t b = 0; b < gr.size(); ++b)
         if (const int k = gr[b].items.indexOf (cur); k >= 0) { pickBrand = (int) b; pickScroll = jmax (0, k - pickVisibleRows() + 1); }
+    if (pickFromSwitch && ! gr.empty() && pickBrand != 0)
+    {   // ouvert ou filtre par un selecteur : le curseur se place toujours sur la premiere marque
+        pickBrand = 0; pickScroll = 0;
+    }
 }
 
 Rectangle<float> CoilminesEditor::calOpenRect() const
@@ -1363,7 +1369,7 @@ void CoilminesEditor::closePicker (bool keep)
         for (int i = 0; i < 6; ++i) if (roundToInt (proc.plain (pickIds[i])) != pickSaved[i]) setChoice (pickIds[i], pickSaved[i]);
         if (roundToInt (proc.plain ("abc")) != pickSaved[6]) setChoice ("abc", pickSaved[6]);
     }
-    pickOpen = false;
+    pickOpen = false; pickFromSwitch = false;
     repaint();
 }
 

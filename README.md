@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.5** : quand un sélecteur de filtre ouvre ou filtre l'écran de choix, le curseur se place toujours sur la première marque (plus sur None).
 - **1.9.4** : nouvel identifiant de plugin (code `WgCl`) : Coilmines partageait celui de CompMix, et Reaper comme Octopus n'en montraient qu'un des deux. Après la mise à jour, refaire un scan dans Reaper (Options > Preferences > Plug-ins > VST > Re-scan) ; dans un projet déjà enregistré, Coilmines peut devoir être réinséré.
 - **1.9.3** : l'écran de choix ne montre que les micros de la position (chevalet avec Pickup 1, manche avec Pickup 2) et suit le sélecteur ; texte de la pastille des presets et de la ligne d'état plus petit ; CALIBRATE un peu plus bas ; en bypass, tout s'éteint (inscriptions, lettres, jauges, VU-mètres, écran assombri).
 - **1.9.2** : Level ou Match, Peak ou Protect : un seul mot allumé selon le mode ; CALIBRATE en haut à droite de l'écran ; inscription BYPASS allumée quand l'effet est actif ; A / B / C : seule la lettre du jeu actif s'allume (plus de trait).
