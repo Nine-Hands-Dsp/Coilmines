@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.7** : ligne d'état sans tremblement : chiffres à chasse fixe et police réduite proprement au lieu d'un écrasement qui variait à chaque valeur ; le texte se met à jour à chaque message.
 - **1.9.6** : footswitch BYPASS : l'anneau et l'inscription BYPASS s'allument quand le bypass est engagé (tout le reste s'éteint) et s'éteignent quand Coilmines est actif.
 - **1.9.5** : quand un sélecteur de filtre ouvre ou filtre l'écran de choix, le curseur se place toujours sur la première marque (plus sur None).
 - **1.9.4** : nouvel identifiant de plugin (code `WgCl`) : Coilmines partageait celui de CompMix, et Reaper comme Octopus n'en montraient qu'un des deux. Après la mise à jour, refaire un scan dans Reaper (Options > Preferences > Plug-ins > VST > Re-scan) ; dans un projet déjà enregistré, Coilmines peut devoir être réinséré.
