@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.3"
+VERSION = "1.9.4"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -126,7 +126,7 @@ W = A4[0] - 36 * mm
 def story():
     f = [NextPageTemplate("p"), Spacer(1, 1), PageBreak()]
     f.append(P("1. Présentation", "h1"))
-    f.append(P("<b>Coilmines</b> change le micro de votre guitare sans la démonter. Le plugin part de la DI, retire la signature électrique du micro d'origine et applique celle d'un des <b>58 micros</b> de son catalogue : Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson et Fender, versions 7 cordes comprises."))
+    f.append(P("<b>Coilmines</b> change le micro de votre guitare sans la démonter. Le plugin part de la DI, retire la signature électrique du micro d'origine et applique celle d'un des <b>68 micros</b> de son catalogue : Seymour Duncan, DiMarzio, EMG, Fishman Fluence, Bare Knuckle, Gibson et Fender, versions 7 cordes comprises."))
     f.append(P("Le nouveau micro prend <b>la place exacte</b> de celui qui joue : chevalet, manche, ou les deux en position milieu. Coilmines ne déplace pas un micro sur la corde (cet effet de position n'est pas réversible) ; il remplace le micro, comme si vous l'aviez monté dans votre guitare."))
     f.append(P("Chaque micro est décrit par ses valeurs physiques : résistance, inductance, capacité, pertes dans le métal, type d'aimant, et pour les actifs leur fréquence de résonance. Les valeurs publiées ou mesurées ont été rassemblées avec leurs sources ; celles qui manquaient ont été <b>calculées</b> (voir la section 10). Le micro d'origine de la guitare (Spira T-407, Villain céramique) est <b>estimé</b>, jusqu'à ce que le profil (bouton <b>CALIBRATE</b> de l'écran) l'écoute."))
     f.append(P("2. Installation", "h1"))
