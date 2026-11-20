@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "NineHandsStatusText.h"
 #include "BinaryData.h"
 #include "WigaWindowSize.h"
 #include "NineHandsGlow.h"
@@ -641,7 +642,7 @@ void CoilminesEditor::drawPresetBar (Graphics& g)
     {
         g.setFont (f);
         g.setColour (Colour (layout::ledWhite).withAlpha (a));
-        g.drawFittedText (statusLine, r.reduced (r.getHeight() * 0.5f, 0).toNearestInt(), Justification::centred, 1, 0.55f);
+        nhstatus::draw (g, statusLine, r.reduced (r.getHeight() * 0.5f, 0), Justification::centred);   // chiffres à chasse fixe, plus d'écrasement variable
     }
 }
 
@@ -986,9 +987,9 @@ void CoilminesEditor::timerCallback()
     statusAlpha += (target - statusAlpha) * (target > statusAlpha ? 0.45f : 0.25f);
     if (statusAlpha < 0.005f) statusAlpha = 0;
     if (statusAlpha > 0.995f) statusAlpha = 1;
-    if (std::abs (statusAlpha - drawnStatus) > 0.003f || (statusAlpha > 0 && nChanged > 0))
+    if (std::abs (statusAlpha - drawnStatus) > 0.003f || (statusAlpha > 0 && (nChanged > 0 || statusLine != drawnStatusLine)))
     {
-        drawnStatus = statusAlpha;
+        drawnStatus = statusAlpha; drawnStatusLine = statusLine;
         askRepaintUnits (layout::presetRect.expanded (3));
     }
 

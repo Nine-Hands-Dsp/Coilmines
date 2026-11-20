@@ -131,6 +131,7 @@ private:
     float lastVals[numWatch] {};
     int lastPresetCounter = -1, lastDispRev = -1, lastCalState = -1;
     juce::String presetLine, statusLine;
+    juce::String drawnStatusLine;   // texte de la ligne d'état au dernier dessin
     double statusUntil = 0;
     float statusAlpha = 0, drawnStatus = -1;
     float vuIn = 0, vuOut = 0, drawnVuIn = -1, drawnVuOut = -1, fsLevel = 0, abLevel = 0, drawnFs = -1, drawnAB = -1, drawnProg = -1;
