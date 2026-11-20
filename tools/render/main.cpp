@@ -460,6 +460,10 @@ int main (int argc, char** argv)
                     proc.setParamValue ("position", pz0 > 1.5f ? 0.0f : 2.0f);
                     for (int k = 0; k < 6; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
                     check (c2->pickBrandNameForTest() == b0, "selecteur Pickup (retour) -> meme marque");
+                    c2->setPickBrandForTest (1);
+                    c2->clickAt ("pickSet2");
+                    for (int k = 0; k < 4; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                    check (c2->pickBrandForTest() == 0, "A / B / C en haut -> curseur sur la premiere marque");
                     proc.setParamValue ("footswitch", 0.0f);
                     for (int k = 0; k < 4; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
                     snap (*c2, out.getChildFile ("capture_picker_bypass.png"));
