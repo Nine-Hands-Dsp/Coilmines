@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 
-project(Coilmines VERSION 1.9.3)
+project(Coilmines VERSION 1.9.4)
 
 if(DEFINED JUCE_DIR)
   add_subdirectory(${JUCE_DIR} juce)
@@ -25,7 +25,7 @@ juce_add_binary_data(CoilminesAssets SOURCES
 juce_add_plugin(Coilmines
   COMPANY_NAME "NINE HANDS | DSP"
   PLUGIN_MANUFACTURER_CODE Wiga
-  PLUGIN_CODE WgCm
+  PLUGIN_CODE WgCl
   FORMATS VST3
   VST3_CATEGORIES Fx
   BUNDLE_ID com.ninehandsdsp.coilmines
