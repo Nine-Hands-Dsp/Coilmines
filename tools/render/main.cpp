@@ -447,6 +447,19 @@ int main (int argc, char** argv)
                 for (int k = 0; k < 12; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
                 check (c2->isPickOpen(), "selecteur filtre -> ecran de choix");
                 check (c2->pickBrandForTest() == 0, "selecteur filtre -> curseur sur la premiere marque");
+                {   // selecteur Pickup bouge l'ecran ouvert : curseur ramene sur la premiere marque
+                    c2->setPickBrandForTest (2);
+                    const float pz0 = proc.plain ("position");
+                    proc.setParamValue ("position", pz0 > 1.5f ? 0.0f : 2.0f);
+                    for (int k = 0; k < 6; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                    check (c2->pickBrandForTest() == 0, "selecteur Pickup -> curseur sur la premiere marque");
+                    proc.setParamValue ("footswitch", 0.0f);
+                    for (int k = 0; k < 4; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                    snap (*c2, out.getChildFile ("capture_picker_bypass.png"));
+                    proc.setParamValue ("footswitch", 1.0f);
+                    proc.setParamValue ("position", pz0);
+                    for (int k = 0; k < 4; ++k) { MessageManager::getInstance()->runDispatchLoopUntil (25); }
+                }
                 check (c2->statusShownForTest(), "ligne d'etat apres un selecteur");
                 snap (*c2, out.getChildFile ("capture_ui_switch_status.png"));
                 c2->closePicker (true);

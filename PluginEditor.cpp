@@ -825,8 +825,8 @@ void CoilminesEditor::paint (Graphics& g)
         g.reduceClipRegion (clip);
         g.addTransform (layout::screenToReal());
         if (calOpen) drawCalibration (g); else if (pickOpen) drawPicker (g); else drawScreen (g);
-        if (! calOpen && ! pickOpen && proc.plain ("footswitch") < 0.5f)
-        {   // bypass : l'ecran s'eteint (tres sombre, encore lisible) avec la mention BYPASS
+        if (proc.plain ("footswitch") < 0.5f)
+        {   // bypass : l'ecran s'eteint (vue principale, ecran de choix des micros, calibrage) avec la mention BYPASS
             g.setColour (Colours::black.withAlpha (0.78f)); g.fillRect (layout::screen.expanded (40));
             drawText (g, "BYPASS", 22.0f, layout::screen.getCentreX(), layout::screen.getCentreY(), Colour (0xff6a6a70), 0.5f, 0);
         }
@@ -945,6 +945,7 @@ void CoilminesEditor::timerCallback()
     {
         // le selecteur Pickup bouge : l'ecran de choix suit (Pickup 1 = chevalet, Pickup 2 = manche ; 1+2 garde l'emplacement edite)
         const int pz = roundToInt (proc.plain ("position"));
+        if (pz != lastPickerPz) { lastPickerPz = pz; pickFromSwitch = true; }   // selecteur Pickup : curseur sur la premiere marque
         if (pz != 1) pickPos = pz == 2 ? 1 : 0;
         pickerSync(); askRepaintUnits (layout::mainScreen);
     }
@@ -1357,6 +1358,7 @@ void CoilminesEditor::openPicker()
     pickSaved[6] = roundToInt (proc.plain ("abc"));
     pickSet = pickSaved[6];
     pickPos = roundToInt (proc.plain ("position")) == 0 ? 0 : 1;
+    lastPickerPz = roundToInt (proc.plain ("position"));
     pickerSync();
     calOpen = false; pickOpen = true;
     repaint();
@@ -1370,7 +1372,7 @@ void CoilminesEditor::closePicker (bool keep)
         for (int i = 0; i < 6; ++i) if (roundToInt (proc.plain (pickIds[i])) != pickSaved[i]) setChoice (pickIds[i], pickSaved[i]);
         if (roundToInt (proc.plain ("abc")) != pickSaved[6]) setChoice ("abc", pickSaved[6]);
     }
-    pickOpen = false; pickFromSwitch = false;
+    pickOpen = false; pickFromSwitch = false; lastPickerPz = -1;
     repaint();
 }
 
