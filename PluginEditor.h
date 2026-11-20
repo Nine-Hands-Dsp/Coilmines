@@ -82,7 +82,7 @@ private:
 
     void drawScreen (juce::Graphics&);
     void drawCurve (juce::Graphics&, const std::vector<double>& f, const std::vector<double>& db, juce::Rectangle<float> area, float range,
-                    juce::Colour c, bool dashed, bool glow);
+                    juce::Colour c, bool dashed, bool glow, bool dotted = false);
     void drawCalibration (juce::Graphics&);
     void drawPresetBar (juce::Graphics&);
     void drawFacade (juce::Graphics&);

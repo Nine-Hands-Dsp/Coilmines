@@ -78,6 +78,7 @@ JUCE 8.0.15, CMake, VST3 Windows et macOS (build GitHub Actions, Release publié
 
 ## Historique
 
+- **1.9.11** : CALIBRATE (et CLOSE du calibrage) à la même place sur tous les écrans ; chaque jeu a sa couleur sur la courbe : A rouge, B ambre, C bleu.
 - **1.9.10** : dans l'écran de choix, les boutons A / B / C du haut placent aussi le curseur sur la première marque.
 - **1.9.9** : le sélecteur Pickup garde la marque parcourue dans l'écran de choix (liste des modèles remise en haut) ; en Pickup 1+2, chaque marque liste ses micros chevalet puis manche, un clic règle l'emplacement correspondant, et la courbe et le bas de l'écran montrent les deux.
 - **1.9.8** : le sélecteur Pickup ramène aussi le curseur de l'écran de choix sur la première marque ; en bypass, l'écran de choix des micros et le calibrage s'éteignent aussi (seul BYPASS reste allumé).

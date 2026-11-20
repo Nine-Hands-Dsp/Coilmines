@@ -207,7 +207,7 @@ void CoilminesEditor::drawText (Graphics& g, const String& s, float em, float x,
 // Ecran
 //==============================================================================
 void CoilminesEditor::drawCurve (Graphics& g, const std::vector<double>& f, const std::vector<double>& db, Rectangle<float> a, float range,
-                                 Colour c, bool dashed, bool glow)
+                                 Colour c, bool dashed, bool glow, bool dotted)
 {
     if (f.size() < 2) return;
     auto fx = [&] (double fv) { return a.getX() + (float) ((std::log10 (fv) - std::log10 (40.0)) / (std::log10 (20000.0) - std::log10 (40.0))) * a.getWidth(); };
@@ -216,8 +216,8 @@ void CoilminesEditor::drawCurve (Graphics& g, const std::vector<double>& f, cons
     for (size_t i = 0; i < f.size(); ++i) { const float x = fx (f[i]), y = dy (db[i]); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
     if (dashed)
     {
-        const float dl[2] = { 4.0f, 4.0f };
-        Path d; PathStrokeType (1.3f).createDashedStroke (d, p, dl, 2);
+        const float dl[2] = { dotted ? 1.6f : 5.0f, dotted ? 3.2f : 4.0f };
+        Path d; PathStrokeType (dotted ? 1.7f : 1.5f, PathStrokeType::curved, PathStrokeType::rounded).createDashedStroke (d, p, dl, 2);
         g.setColour (c); g.fillPath (d);
         return;
     }
@@ -240,7 +240,11 @@ void CoilminesEditor::drawScreen (Graphics& g)
     g.setColour (white); g.setFont (Font (FontOptions (medFace).withPointHeight (17.0f)));
     g.drawText (d.source, Rectangle<float> (x0, top + 36, cx - 30 - x0, 24), Justification::centredLeft, true);
     drawText (g, "TARGET", 10.5f, cx + 18, top + 24, dim, 0.14f, 1);
-    g.setColour (redAcc); g.setFont (Font (FontOptions (medFace).withPointHeight (17.0f)));
+    {   // cible du jeu actif, dans la couleur de son jeu (A rouge, B ambre, C bleu)
+        static const Colour sc[3] = { Colour (0xffff4b3e), Colour (0xffffb23e), Colour (0xff4fb8ff) };
+        g.setColour (sc[jlimit (0, 2, d.set)]);
+    }
+    g.setFont (Font (FontOptions (medFace).withPointHeight (17.0f)));
     g.drawFittedText (d.target, Rectangle<float> (cx + 18, top + 36, s.getRight() - 26 - (cx + 18), 24).toNearestInt(), Justification::centredLeft, 1, 0.7f);
     {   // fleche source -> cible
         g.setColour (dim);
@@ -261,15 +265,19 @@ void CoilminesEditor::drawScreen (Graphics& g)
     const auto a = graphArea();
     const int set = jlimit (0, 2, d.set);
     auto letter = [] (int k) { return String::charToString ((juce_wchar) ('A' + (k % 3))) + "  "; };
-    {   // legende : jeu actif (trait plein) et les deux autres jeux (pointilles, tirets)
-        g.setColour (redAcc); g.drawLine (a.getX(), a.getY() - 14, a.getX() + 18, a.getY() - 14, 2.2f);
+    // chaque jeu a sa couleur : A rouge, B ambre, C bleu (jeu actif en trait plein, les deux autres en tirets et en points)
+    auto setColour = [] (int k) { static const Colour c[3] = { Colour (0xffff4b3e), Colour (0xffffb23e), Colour (0xff4fb8ff) }; return c[(k % 3 + 3) % 3]; };
+    const Colour cA = setColour (set), cB = setColour (set + 1), cC = setColour (set + 2);
+    {   // legende : jeu actif (trait plein) et les deux autres jeux (tirets, points), chacun dans sa couleur
+        g.setColour (cA); g.drawLine (a.getX(), a.getY() - 14, a.getX() + 18, a.getY() - 14, 2.2f);
         g.setFont (Font (FontOptions (boldFace).withPointHeight (10.0f)));
         g.drawText (letter (set) + d.target.toUpperCase(), Rectangle<float> (a.getX() + 26, a.getY() - 22, 250, 16), Justification::centredLeft, true);
         const float x1 = a.getX() + 290, x2 = a.getX() + 520;
-        for (int k = 0; k < 3; ++k) { g.setColour (dim); g.drawLine (x1 + k * 7.0f, a.getY() - 14, x1 + 4 + k * 7.0f, a.getY() - 14, 1.6f); }
+        g.setColour (cB);
+        for (int k = 0; k < 3; ++k) g.drawLine (x1 + k * 7.0f, a.getY() - 14, x1 + 4 + k * 7.0f, a.getY() - 14, 1.6f);
         g.drawText (letter (set + 1) + d.other.toUpperCase(), Rectangle<float> (x1 + 28, a.getY() - 22, 190, 16), Justification::centredLeft, true);
-        for (int k = 0; k < 6; ++k) { g.setColour (dim2.brighter (0.6f)); g.fillEllipse (x2 + k * 3.6f, a.getY() - 15, 1.8f, 1.8f); }
-        g.setColour (dim);
+        g.setColour (cC);
+        for (int k = 0; k < 6; ++k) g.fillEllipse (x2 + k * 3.6f, a.getY() - 15, 1.8f, 1.8f);
         g.drawText (letter (set + 2) + d.other2.toUpperCase(), Rectangle<float> (x2 + 28, a.getY() - 22, 190, 16), Justification::centredLeft, true);
         g.setColour (dim);
         g.drawText ("MORPH " + String (roundToInt (proc.plain ("morph"))) + " %", Rectangle<float> (a.getRight() - 120, a.getY() - 22, 120, 16), Justification::centredRight);
@@ -291,9 +299,9 @@ void CoilminesEditor::drawScreen (Graphics& g)
     g.drawText ("+12", Rectangle<float> (a.getX() - 34, a.getY() - 7, 30, 14), Justification::centredRight);
     g.drawText ("-12", Rectangle<float> (a.getX() - 34, a.getBottom() - 7, 30, 14), Justification::centredRight);
     g.saveState(); g.reduceClipRegion (a.expanded (2, 4).toNearestInt());
-    drawCurve (g, d.freqs, d.dbOther2, a, range, dim2.brighter (0.6f), true, false);
-    drawCurve (g, d.freqs, d.dbOther, a, range, dim, true, false);
-    drawCurve (g, d.freqs, d.db, a, range, redAcc, false, true);
+    drawCurve (g, d.freqs, d.dbOther2, a, range, cC.withAlpha (0.85f), true, false, true);
+    drawCurve (g, d.freqs, d.dbOther, a, range, cB.withAlpha (0.85f), true, false);
+    drawCurve (g, d.freqs, d.db, a, range, cA, false, true);
     g.restoreState();
 }
 
@@ -1341,14 +1349,12 @@ void CoilminesEditor::pickerSync()
 
 Rectangle<float> CoilminesEditor::calOpenRect() const
 {
-    const auto s = layout::screen;
-    return { s.getRight() - 26 - 112, s.getY() + 17, 112, 22 };
+    return pickRect (2);              // meme place que le CALIBRATE de l'ecran de choix
 }
 
 Rectangle<float> CoilminesEditor::calCloseRect() const
 {
-    const auto s = layout::screen;
-    return { s.getRight() - 26 - 88, s.getY() + 16, 88, 24 };
+    return pickRect (2);              // CLOSE : a la place du bouton CALIBRATE, d'un ecran a l'autre
 }
 
 int CoilminesEditor::pickVisibleRows() const { return 7; }     // dessous : apercu de la courbe du micro
