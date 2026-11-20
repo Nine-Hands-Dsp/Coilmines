@@ -684,7 +684,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
             if (li >= 0) g.drawImage ((part == 1) == on && live ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
     }
-    // footswitches : BYPASS (anneau allume = Coilmines actif), A / B / C (anneau : A eteint, B a moitie, C plein)
+    // footswitches : BYPASS (anneau et inscription allumes = bypass engage, tout le reste eteint), A / B / C (anneau : A eteint, B a moitie, C plein)
     auto ring = [&] (int i, Rectangle<float> sprite, Rectangle<float> ledRect, float lv, bool pressed)
     {
         g.setColour (Colours::black); g.setOpacity (1.0f);
@@ -701,7 +701,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
     };
     ring (0, fsBypass, fsBypassLed, fsLevel, pressedHit.kind == hFsBypass);
     ring (1, fsAB, fsABLed, live ? abLevel : 0.0f, pressedHit.kind == hFsAB);
-    {   // A / B / C : seule la lettre du jeu actif s'allume ; BYPASS s'allume quand Coilmines est actif
+    {   // A / B / C : seule la lettre du jeu actif s'allume ; BYPASS s'allume quand le bypass est engage
         const int set = jlimit (0, 2, roundToInt (proc.plain ("abc")));
         for (int k = 0; k < 3; ++k)
         {
@@ -709,7 +709,7 @@ void CoilminesEditor::drawFacade (Graphics& g)
             if (li >= 0) g.drawImage (k == set && live ? lblOn[li] : lblOff[li], layout::labels[li].r);
         }
         const int lb = labelIndex ("bypass");
-        if (lb >= 0) g.drawImage (proc.plain ("footswitch") > 0.5f ? lblOn[lb] : lblOff[lb], layout::labels[lb].r);
+        if (lb >= 0) g.drawImage (! live ? lblOn[lb] : lblOff[lb], layout::labels[lb].r);   // BYPASS allume = bypass engage
     }
     // jauges LCD autour des potards (piste sombre dans la plaque) : arc blanc du debut de course a la valeur
     for (const auto& kp : layout::knobs)
@@ -1001,7 +1001,7 @@ void CoilminesEditor::timerCallback()
     if (std::abs (vuOut - drawnVuOut) > 0.02f) { drawnVuOut = vuOut; askRepaintUnits (layout::vuR.expanded (2)); }
     const int abcNow = roundToInt (proc.plain ("abc"));
     if (abcNow != lastAbc) { if (lastAbc >= 0) abFlashUntil = now + 450.0; lastAbc = abcNow; askRepaintUnits ({ 960, 676, 130, 40 }); }
-    const float fsT = proc.plain ("footswitch") > 0.5f ? 1.0f : 0.0f, abT = now < abFlashUntil ? 1.0f : 0.0f;
+    const float fsT = proc.plain ("footswitch") > 0.5f ? 0.0f : 1.0f, abT = now < abFlashUntil ? 1.0f : 0.0f;   // anneau BYPASS allume quand le bypass est engage
     fsLevel += (fsT - fsLevel) * (fsT > fsLevel ? 0.45f : 0.28f); if (std::abs (fsLevel - fsT) < 0.003f) fsLevel = fsT;
     abLevel += (abT - abLevel) * (abT > abLevel ? 0.45f : 0.28f); if (std::abs (abLevel - abT) < 0.003f) abLevel = abT;
     if (std::abs (fsLevel - drawnFs) > 0.004f) { drawnFs = fsLevel; askRepaintUnits (layout::fsBypassLed.getUnion ({ 85.0f, 676.0f, 125.0f, 38.0f })); }
