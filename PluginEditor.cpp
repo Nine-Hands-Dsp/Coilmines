@@ -1134,6 +1134,7 @@ Rectangle<float> CoilminesEditor::debugRect (const String& n) const
     else if (n.startsWith ("btn")) v = profButtonRect (n.getTrailingIntValue());
     else if (n.startsWith ("pos")) v = { s.getX() + 26 + 66 + n.getTrailingIntValue() * 92.0f, s.getY() + 64, 84, 24 };
     else if (n == "target") v = { layout::frameW * 0.5f + 10, s.getY() + 30, s.getRight() - layout::frameW * 0.5f - 20, 34 };
+    else if (n.startsWith ("pickSet")) v = pickRect (0, n.getTrailingIntValue());
     else if (n.startsWith ("pick")) v = pickRect (n.getTrailingIntValue());
     return v.transformedBy (layout::screenToReal());
 }
@@ -1165,6 +1166,7 @@ void CoilminesEditor::pressAt (Point<float> u)
         {
             pickSet = h.a;
             setChoice ("abc", h.a);        // le jeu edite devient le jeu actif : on entend ce qu'on choisit
+            pickFromSwitch = true;         // A / B / C : le curseur se place sur la premiere marque
             pickerSync(); repaint(); break;
         }
         case hPickPos:
