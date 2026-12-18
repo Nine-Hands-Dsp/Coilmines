@@ -573,6 +573,7 @@ void CoilminesEditor::askGuitarName (const String& title, const String& initial,
 {
     auto* aw = new AlertWindow (title, "Name of the guitar:", MessageBoxIconType::NoIcon, this);
     aw->addTextEditor ("name", initial);
+    if (auto* te = aw->getTextEditor ("name")) te->setLookAndFeel (&menuLnf);   // clic droit : menu standard du plugin
     aw->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
     aw->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     aw->enterModalState (true, ModalCallbackFunction::create ([aw, done] (int r)
@@ -1670,6 +1671,7 @@ void CoilminesEditor::askSavePreset()
 {
     auto* aw = new AlertWindow ("Save preset", "Name of the user preset:", MessageBoxIconType::NoIcon, this);
     aw->addTextEditor ("name", proc.presetIsFactory() ? proc.presetName() + " (user)" : proc.presetName());
+    if (auto* te = aw->getTextEditor ("name")) te->setLookAndFeel (&menuLnf);   // clic droit : menu standard du plugin
     aw->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
     aw->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
     aw->enterModalState (true, ModalCallbackFunction::create ([safe = Component::SafePointer<CoilminesEditor> (this), aw] (int r)
