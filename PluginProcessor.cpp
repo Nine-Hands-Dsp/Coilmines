@@ -845,6 +845,7 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
             auto state = ValueTree::fromXml (*xml);
             for (int i = 0; i < numLearn; ++i) ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + learnDef (i).id, -1)));
             uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
+            uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
             apvts.replaceState (state);
             {   // catalogue agrandi (ex. Bare Knuckle 7 cordes en 1.8.5) : les micros ajoutes sont en fin de liste,
                 // seul l'ancien « None » (index = ancienne taille) doit etre remis a None
