@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 
-project(Coilmines VERSION 1.9.12)
+project(Coilmines VERSION 1.9.13)
 
 if(DEFINED JUCE_DIR)
   add_subdirectory(${JUCE_DIR} juce)
@@ -23,7 +23,7 @@ juce_add_binary_data(CoilminesAssets SOURCES
   assets/NineHandsLogoWhite.svg assets/Poppins-Bold.ttf assets/Poppins-Medium.ttf assets/Orbitron.ttf)
 
 juce_add_plugin(Coilmines
-  COMPANY_NAME "NINE HANDS | DSP"
+  COMPANY_NAME "Nine Hands DSP"
   PLUGIN_MANUFACTURER_CODE Wiga
   PLUGIN_CODE WgCl
   FORMATS VST3
