@@ -32,17 +32,32 @@ struct GuitarSetup
     double openStrings[8] = { 51.91, 77.78, 103.83, 138.59, 185.00, 233.08, 311.13, 0 };   // Drop G# (7 cordes)
     int numStrings = 7;
     double boostCeilHz = 20000.0;                                             // au-dela : la DI n'a plus que du bruit (profil)
+    bool classic = false;                                                     // moteur 1.9 (comparaison, menu Engine)
     double loadR() const { return 1.0 / (1.0 / potVol + 1.0 / potTone + 1.0 / inputZ); }
 };
 
-struct PassiveCoil { double R = 12000, L = 6.68, C = 115.5e-12, Rp = 450e3; double levelDb = 0.5; bool valid = true; };
+// Pertes a deux etages (v2.0) : l'inductance d'un micro baisse quand la frequence monte (courants de Foucault dans les pieces
+// d'acier). Une part k de L est amortie des wEddy, le reste seulement bien plus haut (wCore). Constantes ajustees sur des
+// resonances mesurees a vide et en charge ; elles dependent de la construction, pas du bobinage. k = 0 : une seule resistance R_p.
+struct PassiveCoil { double R = 12000, L = 6.68, C = 115.5e-12, Rp = 450e3; double levelDb = 0.5; bool valid = true; double k = 0, wEddy = 0, wCore = 0; };
 
-inline PassiveCoil fromDef (const PickupDef& d) { return { d.R, d.L, d.C * 1e-12, d.Rp, d.levelDb, true }; }
-
-// impedance serie d'un micro passif : R_dc + (sL // R_p)
-inline cplx zSeries (const PassiveCoil& p, double f)
+inline PassiveCoil fromDef (const PickupDef& d)
 {
-    const cplx sL (0.0, twoPi * f * p.L);
+    PassiveCoil c { d.R, d.L, d.C * 1e-12, d.Rp, d.levelDb, true };
+    const juce::String t (d.type);
+    if (t == "HB" || t == "WR") { c.k = 0.261; c.wEddy = 12219.0; c.wCore = 140064.0 * d.Rp / 625e3; }   // deux rangees de poles en acier
+    else if (t == "TB")         { c.k = 0.262; c.wEddy = 60623.0; c.wCore = 1.5e6 / d.L; }               // aimants + plaque
+    else                        { c.k = 0.262; c.wEddy = 60623.0; c.wCore = (double) d.Rp / d.L; }       // aimants seuls, capot : R_p du catalogue
+    return c;
+}
+
+// impedance serie d'un micro passif
+inline cplx zSeries (const PassiveCoil& p, double f, bool classic = false)
+{
+    const cplx s (0.0, twoPi * f);
+    if (p.k > 0 && ! classic)
+        return p.R + s * p.L * ((1.0 - p.k) / (1.0 + s / p.wCore) + p.k / (1.0 + s / p.wEddy));
+    const cplx sL = s * p.L;
     return p.R + sL * p.Rp / (sL + p.Rp);
 }
 
@@ -50,7 +65,7 @@ inline cplx zSeries (const PassiveCoil& p, double f)
 inline cplx passiveH (const PassiveCoil* coils, int n, const GuitarSetup& g, double f)
 {
     cplx Y = 0; double Cs = 0;
-    for (int i = 0; i < n; ++i) { Y += 1.0 / zSeries (coils[i], f); Cs += coils[i].C; }
+    for (int i = 0; i < n; ++i) { Y += 1.0 / zSeries (coils[i], f, g.classic); Cs += coils[i].C; }
     const cplx Yl = 1.0 / g.loadR() + cplx (0.0, twoPi * f * (Cs + g.cableC));
     return Y / (Y + Yl);
 }
@@ -68,9 +83,26 @@ inline cplx bell (double fc, double gainDb, double Q, double f)
     return (s * s + s * A / Q + 1.0) / (s * s + s / (A * Q) + 1.0);
 }
 
-inline cplx activeH (const PickupDef& d, int voice, double f)
+// Micro actif a preampli differentiel (v2.0) : deux bobines a faible inductance, chacune dans une entree du preampli a travers
+// un condensateur de liaison de 22 nF. La premiere voit 30 k, la seconde 68 k : le grave est resserre sous ~240 Hz et l'aigu
+// descend en pente douce (pas de resonance puis chute a -12 dB/oct comme un micro passif), d'ou l'attaque nette dans le grave
+// et la clarte sous forte saturation. La resonance publiee fixe l'inductance de chaque modele.
+inline cplx differentialActiveH (double fPub, double f)
 {
-    if (d.kind == 1) return lp2 (d.fAct, d.qAct > 0 ? d.qAct : 1.1, f);
+    const double Rc = 4180.0, Ra = 30e3, Rb = 68e3, Cc = 22e-9, Cs = 150e-12;
+    const double L = (Ra + Rc) / (twoPi * 1.38 * std::max (400.0, fPub));
+    auto path = [&] (double Rin, const cplx& s)
+    {
+        const cplx zin = Rin + 1.0 / (s * Cc), zl = 1.0 / (s * Cs + 1.0 / zin);
+        return zl / (Rc + s * L + zl) * Rin / zin;
+    };
+    auto h = [&] (double fr) { const cplx s (0.0, twoPi * fr); return 0.5 * (path (Ra, s) + path (Rb, s)) / (1.0 + s / (twoPi * 14000.0)); };
+    return h (f) / std::abs (h (650.0));                                     // 0 dB au milieu du plateau
+}
+
+inline cplx activeH (const PickupDef& d, int voice, double f, bool classic)
+{
+    if (d.kind == 1) return classic ? lp2 (d.fAct, d.qAct > 0 ? d.qAct : 1.1, f) : differentialActiveH (d.fAct, f);
     const int v = std::clamp (voice, 0, std::max (0, d.numVoices - 1));
     const double p0 = d.voice[v][0] * 1000.0, p1 = d.voice[v][1] * 1000.0;
     if (p1 > 0) return lp2 (p1, 1.0, f) * bell (p0, 5.0, 0.8, f);           // deux pics : bosse grave + resonance haute
@@ -110,7 +142,7 @@ struct Slot
         if (allPassive) return passiveH (coils, n, g, f);
         cplx sum = 0;      // melange actif / actif ou actif / passif en position milieu : moyenne des reponses
         for (int i = 0; i < n; ++i)
-            sum += (defs[i] != nullptr && defs[i]->kind != 0) ? activeH (*defs[i], voice, f) : passiveH (&coils[i], 1, g, f);
+            sum += (defs[i] != nullptr && defs[i]->kind != 0) ? activeH (*defs[i], voice, f, g.classic) : passiveH (&coils[i], 1, g, f);
         return sum / (double) n;
     }
     double A (const GuitarSetup& g, double f) const
@@ -124,6 +156,80 @@ struct Slot
         double acc = 0;
         for (int i = 0; i < n; ++i) acc += defs[i] != nullptr ? defs[i]->levelDb : coils[i].levelDb;
         return acc / (double) std::max (1, n);
+    }
+};
+
+//------------------------------------------------------------------------------
+// Aimant et hauteur du micro (v2.0)
+// Le flux dans la bobine depend de la distance corde - micro par une courbe, pas une droite : la corde qui s'approche compte
+// plus que la corde qui s'eloigne. La deformation nait donc du MOUVEMENT de la corde (l'integrale du signal), avant la bobine :
+// elle epaissit les notes graves jouees fort et s'efface avec la note. Courbe et constantes d'apres des mesures publiees de
+// trois constructions (simple bobinage, double, double a lames).
+//------------------------------------------------------------------------------
+struct FluxCurve
+{
+    double Leq = 9.86, req = 1.34;                                           // mm
+    double F (double y) const { return (y + Leq) / std::cbrt (req * req + (y + Leq) * (y + Leq)) - y / std::cbrt (req * req + y * y); }
+    double slope (double y) const { const double h = 1e-4; return (F (y + h) - F (y - h)) / (2.0 * h); }
+};
+inline FluxCurve fluxFor (const Slot& s)
+{
+    FluxCurve c; double L = 0, r = 0; int n = 0;
+    for (int i = 0; i < s.n; ++i)
+    {
+        FluxCurve k;
+        if (s.defs[i] != nullptr)
+        {
+            const juce::String t (s.defs[i]->type);
+            if (t == "SC" || t == "TB" || t == "TN" || t == "P90") k = { 12.98, 2.77 };
+            else if (t == "EMG" || t == "FISH") k = { 13.11, 1.88 };
+        }
+        L += k.Leq; r += k.req; ++n;
+    }
+    if (n > 0) { c.Leq = L / n; c.req = r / n; }
+    return c;
+}
+constexpr double restGapMm = 3.0;                                            // hauteur de reglage du micro d'origine
+inline double gapFor (double magnet) { return restGapMm * std::pow (0.6, std::clamp (magnet, -1.0, 1.0)); }     // +1 : 1,8 mm, -1 : 5 mm
+inline double gapLevelDb (const Slot& dst, double magnet)
+{
+    const auto c = fluxFor (dst);
+    return 20.0 * std::log10 (c.slope (gapFor (magnet)) / c.slope (restGapMm));
+}
+
+// Table : mouvement de la corde (mm, deduit du signal du micro d'origine) -> ecart de flux ajoute par le micro cible (mm equiv.)
+struct FluxTable
+{
+    static constexpr int size = 1024;
+    static constexpr float range = 1.6f;                                     // +/- mm
+    float v[size + 2] {}; bool active = false;
+
+    void build (const Slot& src, const Slot& dst, double magnet, double morph)
+    {
+        const auto cs = fluxFor (src), cd = fluxFor (dst);
+        const double d0 = restGapMm, d1 = gapFor (magnet), ks = cs.slope (d0), kd = cd.slope (d1);
+        const double amount = std::clamp (morph, 0.0, 1.5);
+        active = amount > 0 && (std::abs (d1 - d0) > 1e-3 || std::abs (cs.req - cd.req) > 1e-3);
+        const double lim = 0.75 * std::min (d0, d1);
+        double peak = 0;
+        for (int i = 0; i <= size + 1; ++i)
+        {
+            const double phi = (2.0 * i / size - 1.0) * range;               // flux normalise du micro d'origine
+            // inversion de la courbe d'origine (monotone sur la course utile) par dichotomie
+            double lo = -0.75 * d0, hi = 0.75 * d0;
+            for (int k = 0; k < 40; ++k) { const double m = 0.5 * (lo + hi); if ((cs.F (d0 + m) - cs.F (d0)) / ks < phi) lo = m; else hi = m; }
+            const double x = std::clamp (0.5 * (lo + hi), -lim, lim);
+            const double lin = std::clamp (phi, -range * 1.0, range * 1.0);
+            v[i] = (float) (amount * ((cd.F (d1 + x) - cd.F (d1)) / kd - lin));
+            peak = std::max (peak, (double) std::abs (v[i]));
+        }
+        if (peak < 1e-5) active = false;
+    }
+    float operator() (float x) const
+    {
+        const float u = (juce::jlimit (-range, range, x) / range + 1.0f) * 0.5f * (float) size;
+        const int i = (int) u; const float t = u - (float) i;
+        return v[i] + t * (v[i + 1] - v[i]);
     }
 };
 
@@ -221,15 +327,16 @@ inline CurveResult fullCurve (const Slot& src, const Slot& dst, const GuitarSetu
 }
 
 //------------------------------------------------------------------------------
-// Reponse impulsionnelle a phase minimale (cepstre reel), 2048 echantillons
+// Reponse impulsionnelle a phase minimale (cepstre reel), ~85 ms
 //------------------------------------------------------------------------------
 class MinPhaseDesigner
 {
 public:
-    static constexpr int order = 13, N = 1 << order, irLen = 2048;
+    static constexpr int order = 14, N = 1 << order;
 
     juce::AudioBuffer<float> design (const std::function<double (double)>& dbAt, double sr)
     {
+        const int irLen = sr > 50000.0 ? 8192 : 4096;                          // ~85 ms : le grave des micros actifs est exact
         std::vector<juce::dsp::Complex<float>> a ((size_t) N), b ((size_t) N);
         for (int k = 0; k <= N / 2; ++k)
         {
@@ -249,7 +356,7 @@ public:
         for (int k = 0; k < N; ++k) b[(size_t) k] = std::exp (b[(size_t) k]);
         fft.perform (b.data(), a.data(), true);
         juce::AudioBuffer<float> ir (1, irLen);
-        const int fade = 256;
+        const int fade = irLen / 8;
         for (int n = 0; n < irLen; ++n)
         {
             float w = 1.0f;

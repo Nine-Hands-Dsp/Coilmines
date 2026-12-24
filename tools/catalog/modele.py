@@ -34,7 +34,7 @@ C_SELF = {'HB': C_HB, 'SC': 110e-12, 'TB': 120e-12, 'TN': 120e-12, 'P90': 120e-1
 #  d'acier) ; capote maillechort 300 k (Lemme, plage 150-470 k des modeles SPICE) ; Strat alnico 1,5 M (Lawing : Q a vide
 #  5,9, 2,5 avec un potard de 250 k, retrouves par le modele avec le cable) ; Tele chevalet (plaque d'acier) 400 k ;
 #  Tele manche capote 300 k ; P-90 400 k ; Wide Range (capot) 300 k
-RP = {'HB': 700e3, 'HBcer': 550e3, 'HBc': 300e3, 'SC': 1.5e6, 'TB': 400e3, 'TN': 300e3, 'P90': 400e3, 'WR': 300e3}
+RP = {'HB': 700e3, 'HBcer': 550e3, 'HBc': 300e3, 'SC': 1.5e6, 'TB': 1.5e6, 'TN': 300e3, 'P90': 400e3, 'WR': 300e3}
 APERT = {'HB': ('cos', 0.018), 'WR': ('cos', 0.018), 'SC': ('sinc', 0.012), 'TB': ('sinc', 0.014), 'TN': ('sinc', 0.012), 'P90': ('sinc', 0.016),
          'EMG': ('cos', 0.018), 'FISH': ('cos', 0.018)}
 MAG_DB = {'Ceramic': 0.0, 'Alnico 5': -0.8, 'Alnico 5 + Ceramic': -0.4, 'Alnico 2': -2.0, 'CuNiFe': -1.5}    # ecart de flux estime

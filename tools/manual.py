@@ -15,7 +15,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1]
 OUT = sys.argv[2]
-VERSION = "1.9.11"
+VERSION = "2.0.0"
 TMP = os.path.join(os.path.dirname(os.path.abspath(OUT)), "_notice_tmp"); os.makedirs(TMP, exist_ok=True)
 ASSETS = os.path.join(ROOT, "tools", "manual_assets")
 FONTS = os.path.join(ASSETS, "fonts")
@@ -132,7 +132,7 @@ def story():
     f.append(P("2. Installation", "h1"))
     for h, x in [("Windows", "Copiez <i>Coilmines.vst3</i> dans <i>C:\\Program Files\\Common Files\\VST3</i>."),
                  ("macOS", "Copiez <i>Coilmines.vst3</i> dans <i>~/Library/Audio/Plug-Ins/VST3</i>, puis une seule fois dans le Terminal : <i>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Coilmines.vst3</i> (retire la quarantaine du téléchargement)."),
-                 ("Reaper", "Options &gt; Preferences &gt; Plug-ins &gt; VST &gt; <b>Re-scan</b>. Le plugin s'appelle <b>Coilmines (NINE HANDS | DSP)</b>. Placez-le <b>en premier</b> sur la piste guitare : avant les pédales, Ampire et Impulse.")]:
+                 ("Reaper", "Options &gt; Preferences &gt; Plug-ins &gt; VST &gt; <b>Re-scan</b>. Le plugin s'appelle <b>Coilmines (Nine Hands DSP)</b>. Placez-le <b>en premier</b> sur la piste guitare : avant les pédales, Ampire et Impulse.")]:
         f.append(P(h, "h2")); f.append(P(x))
     f.append(P("Premiers pas", "h2"))
     f += bullets(["Mettez le sélecteur <b>Pickup 1 / 1+2 / Pickup 2</b> comme le sélecteur de la guitare (Pickup 1 = micro chevalet, Pickup 2 = micro manche).",
@@ -140,7 +140,7 @@ def story():
                   "Bouton <b>CALIBRATE</b>, dans l'écran : faites le profil de chaque micro en jouant (section 7)."])
     f.append(PageBreak())
     f.append(P("3. Vue d'ensemble", "h1"))
-    f.append(img("annotated.png", W * 0.9))
+    f.append(img("annotated.png", W * 0.78))
     rows = [["N°", "Commande", "Rôle"],
             ["1", "Écran des presets", "preset en cours, flèches précédent / suivant, clic = menu ; valeurs en direct pendant un réglage"],
             ["2", "SOURCE", "micro d'origine de la guitare et sa position"],
@@ -151,7 +151,7 @@ def story():
             ["8", "Level / Match", "Level allumé (départ) : écart réel de sortie conservé ; Match allumé : niveau perçu égalisé entre micros"],
             ["9", "Peak / Protect", "Protect allumé : limite douce à −1 dBFS ; Peak allumé : pas de limite"],
             ["10", "MORPH", "0 à 200 % : du micro d'origine (0) au micro cible (100 %, potard au centre), puis caractère intensifié"],
-            ["11", "MAGNET", "−100 à +100 % : aimant plus faible / plus fort (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
+            ["11", "MAGNET", "−100 à +100 % : micro plus loin / plus près des cordes (jauge à partir du centre, comme BODY, CHIME et OUTPUT)"], ["12", "BODY", "−6 à +6 dB autour de 160 Hz"],
             ["13", "CHIME", "−6 à +6 dB au-dessus de 4,2 kHz"], ["14", "OUTPUT", "−12 à +12 dB"],
             ["15", "Footswitch BYPASS", "effet / bypass : en bypass, l'anneau et l'inscription BYPASS s'allument et toutes les autres lumières s'éteignent (inscriptions, jauges, VU-mètres), l'écran s'assombrit ; Coilmines actif, BYPASS est éteint"],
             ["16", "6 Strings / 7 Strings", "filtre de la liste des micros : versions 6 ou 7 cordes"],
@@ -167,9 +167,9 @@ def story():
     f.append(P("Coilmines calcule ce filtre pour le micro d'origine et pour le micro cible, dans <b>votre</b> guitare (mêmes potards, même câble, même entrée), retire le premier et applique le second. Il ajoute l'<b>ouverture</b> du micro : un humbucker additionne deux rangées de pôles espacées d'environ 18 mm, ce qui creuse les aigus d'une façon qui dépend de la corde (vers 1,9 kHz sur la corde grave en Drop G♯, vers 11,6 kHz sur la plus aiguë). Un simple bobinage ou un P-90 n'a pas ce creux : c'est une grande partie de leur brillance."))
     f += bullets(["<b>Brillance des simples bobinages</b> : le cristal d'une Strat, d'une Tele ou d'un P-90 tient aussi à ce que le circuit électrique ne décrit pas (aimant alnico sans acier, attaque plus franche). Coilmines l'ajoute en bosse de présence propre au type de micro : Strat +4 dB vers 5,5 kHz, Tele chevalet +3,5 dB vers 4,5 kHz, Tele manche +3 dB vers 5,5 kHz, P-90 +1,5 dB vers 4 kHz.",
                   "Le gain de correction est plafonné en douceur à +18 dB (+24 dB vers un simple bobinage) ; avec un profil, rien n'est remonté au-dessus de la fréquence où la DI n'a plus que du souffle.",
-                  "Les micros actifs (EMG, Fishman) ont leur préampli : leur réponse ne dépend plus de la charge ; elle suit la fréquence de résonance publiée.",
+                  "Les micros actifs (EMG, Fishman) ont leur préampli : leur réponse ne dépend plus de la charge. Grave resserré, plateau de médiums large, aigus en pente douce : c'est ce qui garde les palm mutes nets sous forte saturation.",
                   "<b>Position 1+2</b> : les deux micros d'origine en parallèle sont remplacés par les deux micros cibles en parallèle, comme le fait le sélecteur.",
-                  "Ce que le modèle ne change pas : la place du micro sur la corde, le bois, et la traction de l'aimant sur la corde (MAGNET n'en donne qu'une couleur)."], "tip")
+                  "Ce que le modèle ne change pas : la place du micro sur la corde, le bois, et la traction de l'aimant sur la corde."], "tip")
     f.append(P("5. Choisir les micros", "h1"))
     f.append(img("both.png", W * 0.86))
     f.append(P("Sélecteur sur 1+2 avec deux Fishman Fluence au jeu B : la courbe montre la correction du jeu actif et celles des deux autres jeux.", "small"))
@@ -187,7 +187,7 @@ def story():
     f.append(PageBreak())
     f.append(P("6. Réglages", "h1"))
     for h, x in [("MORPH", "Fondu enchaîné entre la DI d'origine (0 %) et le micro cible (100 %, potard au centre, réglage d'usine). À 50 %, la moitié du chemin en dB : un micro « entre les deux ». Au-delà de 100 %, le <b>caractère du micro cible est intensifié</b> : l'écart avec votre micro est multiplié (jusqu'à deux fois à 200 %), courbe et niveau, pour entendre nettement ce qui distingue un micro d'un autre. La remontée reste plafonnée en douceur à +30 dB et jamais au-dessus de la zone de bruit mesurée par le profil."),
-                 ("MAGNET", "Vers la droite : aimant plus fort, un peu plus de niveau (jusqu'à +2,5 dB) et une légère saturation paire. Vers la gauche : plus doux, moins de niveau."),
+                 ("MAGNET", "Hauteur du micro sous les cordes. Vers la droite : il se rapproche (de 3 à 1,8 mm), jusqu'à +6 dB, et les notes graves jouées fort s'épaississent ; les aigus restent propres. Vers la gauche : il s'éloigne (5 mm), jusqu'à −6 dB, son plus doux et plus dynamique."),
                  ("BODY / CHIME", "Corrections douces : BODY sur le grave (plateau sous 160 Hz), CHIME sur la brillance (plateau au-dessus de 4,2 kHz), ± 6 dB."),
                  ("OUTPUT", "Niveau final, ± 12 dB."),
                  ("LEVEL / MATCH", "Level allumé (au départ) : vous entendez l'écart réel de sortie entre les micros (un EMG 81 sort environ 6 dB plus fort, une Strat 5 dB plus faible), qui change l'attaque de l'ampli : c'est la différence qui s'entend le plus dans un son saturé. Match allumé : Coilmines égalise le niveau perçu, pour comparer les timbres seuls."),
@@ -226,6 +226,7 @@ def story():
                   "Pédale d'expression sans saccades (rampe, course apprise, zones mortes, CC 14 bits). Footswitchs MIDI à accrochage (127 / 0) ou momentanés : clic droit &gt; MIDI ; pour A / B / C, chaque appui passe au jeu suivant.",
                   "<b>Program Change</b> 1 : Default ; 2 et suivants : presets utilisateur, dans l'ordre alphabétique. Tous les paramètres sont automatisables.",
                   "<b>Fenêtre</b> : s'ouvre à 60 % et ne peut pas être plus petite ; clic droit &gt; <b>Plugin size</b> : 60 / 75 / 100 % ; tirer le coin agrandit jusqu'à 150 %.",
+                  "<b>Moteur</b> : clic droit &gt; <b>Engine</b> : 2.0 ou 1.9 (son des versions précédentes), pour comparer ou retrouver un ancien mix ; le choix est enregistré avec le projet.",
                   "<b>Ligne d'état</b> : dès qu'un réglage bouge, la pastille de presets affiche la valeur en direct, puis revient au preset 2,5 s plus tard."])
     f.append(P("9. Presets", "h1"))
     f.append(P("Coilmines n'a pas de presets d'usine : il s'ouvre sur <b>Default</b> (aucun micro cible, la guitare passe brute) et vos réglages se gardent en <b>presets utilisateur</b>. Flèches : preset précédent / suivant ; clic sur le nom : liste, <b>Save preset</b> et <b>Delete</b> (supprime le preset affiché, après confirmation) ; clic droit : <b>Load user preset</b>, <b>Save user preset</b>, <b>Delete user preset</b>. Un preset garde les six micros cibles (jeux A, B, C), la voix, les potards et les boutons ; les fichiers (<i>.preset</i>) se trouvent dans <i>Nine Hands DSP/Coilmines/User Presets</i>. Le calibrage, lui, appartient à la guitare et ne change pas avec les presets."))
@@ -254,8 +255,8 @@ def story():
                   "Le passage d'un humbucker à un simple bobinage est plafonné : un vrai simple bobinage reste un peu plus brillant que sa simulation sur la DI d'un humbucker.",
                   "Sur une 7 cordes accordée très bas, les humbuckers céramique (Nazgul, Aftermath, D Activator) gardent le grave serré ; essayez BODY en négatif pour encore plus de netteté."], "tip")
     tech = [["Format", "VST3 (Windows 64 bits, macOS universel Apple Silicon + Intel)"], ["Canaux", "entrée mono ou stéréo, sortie stéréo (ou mono)"],
-            ["Modèle", "circuit équivalent R_dc + (L // R_p), capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
-            ["Filtre", "réponse à phase minimale (cepstre), 2048 points, convolution à latence nulle ; écart au modèle inférieur à 0,05 dB"],
+            ["Modèle", "circuit équivalent à pertes en deux étages (l'inductance baisse avec la fréquence), préampli différentiel des micros actifs, capacité propre, charge potards // entrée // câble ; ouverture du micro calculée corde par corde (7 cordes 26,5\", Drop G♯)"],
+            ["Filtre", "réponse à phase minimale (cepstre), 85 ms, convolution à latence nulle ; écart au modèle inférieur à 0,4 dB ; garde-souffle sur les aigus remontés"],
             ["Micros", "68 micros cibles + le micro d'origine ; presets utilisateur (Default au départ, sans micro cible)"],
             ["Profil", "par le jeu (QUICK, STANDARD, EXPERT) : silence mesuré, médiane des attaques, bruit retiré, ajustement de la résonance et des pertes, plafond de bruit ; EARBUD : balayage 20 Hz – 20 kHz par une oreillette posée sur le micro ; guitares enregistrées par nom ; aucune mesure au multimètre"],
             ["MIDI", "MIDI Learn sur 12 commandes (rien d'assigné par défaut), Program Change (1 = Default, puis presets utilisateur)"],

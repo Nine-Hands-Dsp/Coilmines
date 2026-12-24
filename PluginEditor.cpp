@@ -634,7 +634,7 @@ void CoilminesEditor::drawPresetBar (Graphics& g)
 {
     // ecran « pill » du skin : le verre est dans la plaque ; fleches en sprites, nom du preset ou ligne d'etat
     const auto r = layout::presetRect;
-    const float a = statusAlpha, pa = 1.0f - a;
+    const float a = statusAlpha, pa = a > 0.0f ? 0.0f : 1.0f;      // jamais les deux textes en meme temps
     const Font f (FontOptions (orbFace).withPointHeight (layout::presetFont));
     const float aw = 40.0f;
     if (pa > 0.0f)
@@ -999,7 +999,7 @@ void CoilminesEditor::timerCallback()
     if (midiFlash > 0 && --midiFlash == 0) askRepaintUnits (layout::presetRect.expanded (3));
 
     const float target = now < statusUntil ? 1.0f : 0.0f;
-    statusAlpha += (target - statusAlpha) * (target > statusAlpha ? 0.45f : 0.25f);
+    statusAlpha = target >= statusAlpha ? target : jmax (target, statusAlpha - 0.12f);      // la ligne d'etat prend la place tout de suite
     if (statusAlpha < 0.005f) statusAlpha = 0;
     if (statusAlpha > 0.995f) statusAlpha = 1;
     if (std::abs (statusAlpha - drawnStatus) > 0.003f || (statusAlpha > 0 && (nChanged > 0 || statusLine != drawnStatusLine)))
@@ -1010,7 +1010,14 @@ void CoilminesEditor::timerCallback()
 
     // VU-metres et anneaux des footswitchs (fondu 0,45 / 0,28)
     auto meter = [] (float pk) { return jlimit (0.0f, 1.0f, (Decibels::gainToDecibels (pk, -80.0f) + 48.0f) / 48.0f); };
-    const float ti = meter (proc.inLevel.load()), to = meter (proc.outLevel.load());
+    // crete lue depuis la derniere image ; -1 = aucun bloc audio recu : derniere valeur gardee ~165 ms, puis 0
+    auto take = [] (std::atomic<float>& a, float& held, int& age)
+    {
+        const float v = a.exchange (-1.0f);
+        if (v >= 0.0f) { held = v; age = 0; } else if (++age > 5) held = 0.0f;
+        return held;
+    };
+    const float ti = meter (take (proc.inLevel, heldIn, ageIn)), to = meter (take (proc.outLevel, heldOut, ageOut));
     vuIn += (ti - vuIn) * (ti > vuIn ? 0.6f : 0.15f);
     vuOut += (to - vuOut) * (to > vuOut ? 0.6f : 0.15f);
     if (std::abs (vuIn - drawnVuIn) > 0.02f) { drawnVuIn = vuIn; askRepaintUnits (layout::vuL.expanded (2)); }
@@ -1754,6 +1761,10 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     menu.addSeparator();
     const char* names[numSizes] = { "60 %", "75 %", "100 %" };
     const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
+    PopupMenu engine;
+    engine.addItem (1300, "2.0  (new)", true, proc.plain ("engine") < 0.5f);
+    engine.addItem (1301, "1.9  (previous sound)", true, proc.plain ("engine") > 0.5f);
+    menu.addSubMenu ("Engine", engine);
     menu.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
     menu.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (glowPercent));
     return menu;
@@ -1782,6 +1793,7 @@ void CoilminesEditor::showContextMenu (int learnIdx)
             else if (r >= 2000 && r < 2000 + users.size()) pr.loadUserPreset (users[r - 2000]);
             else if (r >= 1000 && r < 1000 + CoilminesProcessor::numLearn) pr.learnTarget.store (r - 1000);
             else if (r >= 1100 && r < 1100 + CoilminesProcessor::numLearn) pr.ccMap[r - 1100].store (-1);
+            else if (r == 1300 || r == 1301) { ed.setChoice ("engine", r - 1300); ed.repaint(); }
             else if (r == 1200) pr.learnTarget.store (-1);
             else if (r == 1201) { pr.learnTarget.store (-1); pr.resetMidiMap(); }
         });

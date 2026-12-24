@@ -110,3 +110,22 @@ leurs écarts). Les profils sont enregistrés par guitare
 - `catalogue_coilmines.json` / `.csv` : 58 micros + les deux sources Spira, valeurs, provenance, incertitudes, sources.
 - `modele.py` + `catalogue_src.py` : calcul reproductible (`python3 modele.py out`).
 - `reponses_chevalet.png`, `transferts.png`, `ouverture.png` : courbes de contrôle.
+
+## 7. Moteur 2.0 (24 décembre 2026)
+
+**Pertes à deux étages.** Z = R + s·L·[(1−k)/(1+s/w_c) + k/(1+s/w_e)]. L'inductance d'un micro baisse avec la fréquence ;
+une seule résistance R_p ne peut pas donner à la fois la bonne fréquence et la bonne hauteur du pic en charge. Constantes
+ajustées sur cinq doubles et deux simples mesurés à vide et chargés (200 kΩ, 470 pF) : doubles k 0,261, w_e 12 219 rad/s,
+w_c 140 064 rad/s ; simples k 0,262, w_e 60 623 rad/s. Pic chargé retrouvé à 2 % près en fréquence et à 1 dB près en niveau.
+
+**Micros actifs à préampli différentiel.** Deux bobines (4,18 kΩ), entrées à travers 22 nF et 30 kΩ / 68 kΩ. La fréquence
+publiée fixe l'inductance (2,4 H pour 1,63 kHz). Le modèle donne un plateau large centré vers 650 Hz, −3 dB vers 150 Hz et
+3,5 kHz : conforme à la bosse douce relevée vers 630-640 Hz. L'ancien passe-bas résonant tombait 10 dB trop bas à 5 kHz.
+
+**Aimant et hauteur.** Flux = F(distance), F(y) = (y+Leq)/∛(req²+(y+Leq)²) − y/∛(req²+y²), constantes mesurées
+(simple 12,98 / 2,77 mm, double 9,86 / 1,34 mm, double à lames 13,11 / 1,88 mm). Le signal est intégré (mouvement de la
+corde), la courbe du micro d'origine inversée, celle du micro cible appliquée, puis l'écart est redérivé et repasse par la
+bobine. Échelle : 0,5 mm au-dessus du micro pour le jeu fort d'une DI réelle.
+
+**Garde-souffle.** Puissance au-dessus de 4 kHz comparée au minimum des 6 dernières secondes ; la remontée d'aigus se retire
+entre 10 et 3 dB au-dessus du souffle. Mesuré : −8 dB de souffle au repos, aucun effet en jeu.

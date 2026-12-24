@@ -92,7 +92,8 @@ public:
     std::atomic<int> midiCounter { 0 };
 
     // ---------------- etat affiche ----------------
-    std::atomic<float> inLevel { 0.0f }, outLevel { 0.0f };
+    std::atomic<float> inLevel { -1.0f }, outLevel { -1.0f };   // crete depuis la derniere lecture ; -1 : aucun bloc recu
+    static void pushPeak (std::atomic<float>& a, float pk) { float c = a.load (std::memory_order_relaxed); while (pk > c && ! a.compare_exchange_weak (c, pk, std::memory_order_relaxed)) {} }
     std::atomic<int> uiSizeIdx { -1 }, uiHeight { 0 };
     struct Display
     {
@@ -159,7 +160,18 @@ private:
     double sr = 48000.0; int maxBlock = 512;
     juce::AudioBuffer<float> dryBuf;
     float dcX = 0, dcY = 0, bypassMix = 1.0f, nlAmount = 0.0f;
-    std::atomic<float> nlTarget { 0.0f };
+    std::atomic<float> nlTarget { 0.0f };                    // moteur 1.9 seulement
+    // aimant (2.0) : tables calculees sur le thread de messages, lues par le thread audio (trois tampons, jamais de verrou)
+    coil::FluxTable flux[3]; std::atomic<int> fluxIdx { 0 }; int fluxShown = 0, fluxPrev = 0; float fluxFade = 1.0f;
+    float disp1 = 0, lastDelta = 0; juce::dsp::IIR::Filter<float> coilLp;
+    std::atomic<float> coilLpFreq { 2300.0f }; float coilLpNow = 0;
+    void applyFlux (float* x, int n);
+    // garde-souffle : les aigus ajoutes se retirent quand il ne reste que le souffle de la prise
+    std::atomic<float> hfBoostDb { 0.0f }; juce::dsp::IIR::Filter<float> hfHp[2]; float hfEnv = 0, hfSlow = 0, hfFloor = 1.0e-12f, hfMin[12] {}, hfCur = 1.0f, hfGain = 1.0f, outLp = 0; int hfCount = 0, hfSlot = 0;
+    void guardHiss (const float* in, float* y, int n);
+public:
+    bool guardEnabled = true;                                // coupe par l'outil de mesure seulement
+private:
     juce::String modelKey; double lastModelMs = 0;
     Display disp;
 

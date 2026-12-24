@@ -136,7 +136,8 @@ private:
     juce::String drawnStatusLine;   // texte de la ligne d'état au dernier dessin
     double statusUntil = 0;
     float statusAlpha = 0, drawnStatus = -1;
-    float vuIn = 0, vuOut = 0, drawnVuIn = -1, drawnVuOut = -1, fsLevel = 0, abLevel = 0, drawnFs = -1, drawnAB = -1, drawnProg = -1;
+    int ageIn = 0, ageOut = 0;
+    float heldIn = 0, heldOut = 0, vuIn = 0, vuOut = 0, drawnVuIn = -1, drawnVuOut = -1, fsLevel = 0, abLevel = 0, drawnFs = -1, drawnAB = -1, drawnProg = -1;
     int hoverPreset = 0, glowPercent = 100;
     Hit pressedHit;
     int lastMidi = 0, midiFlash = 0;

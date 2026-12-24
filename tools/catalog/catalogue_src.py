@@ -25,6 +25,8 @@ S = {  # sources
  'SDJB7': 'https://www.zzounds.com/pagearea--61/item--SEM7SH4',
  'MEAS_JB': 'https://strat-talk.com/threads/pickup-inductance-database.624727/page-2 (JB 8.09H@120Hz, SH-1n 4.30H@120Hz)',
  'MEAS_SD': 'https://www.tonejourney.com/post/vintage-dimarzio-super-distortion-review (Super D moderne 6.48H)',
+ 'MEAS_JZ': 'https://guitarnuts2.proboards.com/thread/8032 (micro manche mesure 3,9 H ; exemplaire atelier 4,255 H)',
+ 'MEAS_BW': 'https://guitarnuts2.proboards.com/thread/9890 (chevalet mesure : 16,6 k, 6,891 H, Q 2,02 a 1 kHz)',
  'DMSD': 'https://dimarzio.com/pickups/high-power/super-distortion',
  'DMPAF': 'https://www.gak.co.uk/en/dimarzio-dp103cr-paf-36th-anniversary-pickup-cream/96966',
  'DMEVO': 'https://www.gak.co.uk/en/dimarzio-dp158-evolution-neck-cream/97086',
@@ -95,7 +97,7 @@ add(id='PM-057', brand='Fender', model='CuNiFe Wide Range', strings=6, pos='brid
 
 # --- Seymour Duncan (pic de resonance publie = resonance propre quasi a vide, voir modele.py)
 add(id='PM-016', brand='Seymour Duncan', model='JB SH-4', strings=6, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=16.4, f0_k=5.5, L_H=8.09, L_kind='measured', src=['SDJB', 'MEAS_JB'])
-add(id='PM-017', brand='Seymour Duncan', model='Jazz SH-2n', strings=6, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=7.72, f0_k=8.0, src=['SDJAZZ'])
+add(id='PM-017', brand='Seymour Duncan', model='Jazz SH-2n', strings=6, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=7.72, f0_k=8.0, L_H=3.90, L_kind='measured', src=['SDJAZZ', 'MEAS_JZ'])
 add(id='PM-018', brand='Seymour Duncan', model="'59 SH-1n", strings=6, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=7.43, f0_k=6.8, L_H=4.30, L_kind='measured', src=['SDOLD', 'MEAS_JB'])
 add(id='PM-019', brand='Seymour Duncan', model='Distortion SH-6b', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=16.6, f0_k=5.5, src=['SD6'])
 add(id='PM-020', brand='Seymour Duncan', model='Nazgul', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=13.6, f0_k=4.75, src=['SD6S'])
@@ -103,8 +105,8 @@ add(id='PM-021', brand='Seymour Duncan', model='Sentient', strings=6, pos='neck'
 add(id='PM-022', brand='Seymour Duncan', model='Nazgul 7', strings=7, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=16.52, f0_k=4.28, src=['SDCHART'])
 add(id='PM-023', brand='Seymour Duncan', model='Sentient 7', strings=7, pos='neck', type='HB', magnet='Alnico 5', Rdc_k=9.2, f0_k=5.57, src=['SDS7', 'SDCHART'])
 add(id='PM-024', brand='Seymour Duncan', model='Pegasus 7', strings=7, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=14.92, f0_k=4.44, src=['SDCHART'])
-add(id='PM-025', brand='Seymour Duncan', model='Black Winter', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=16.6, f0_k=6.68, src=['SDCHART'],
-    note='Pic 6.68 kHz pour 16.6k : fil plus fin que la moyenne, inductance plus basse que ne le laisserait croire la DCR.')
+add(id='PM-025', brand='Seymour Duncan', model='Black Winter', strings=6, pos='bridge', type='HB', magnet='Ceramic', Rdc_k=16.6, L_H=6.891, L_kind='measured', src=['SDCHART', 'MEAS_BW'],
+    note='Inductance mesuree 6,89 H (Q 2,02 a 1 kHz) : remplace la valeur deduite du pic publie, trop basse.')
 add(id='PM-058', brand='Seymour Duncan', model='JB 7', strings=7, pos='bridge', type='HB', magnet='Alnico 5', Rdc_k=16.4, f0_k=5.5, src=['SDJB7'],
     note='Le revendeur reprend les valeurs de la version 6 cordes : a confirmer par Seymour Duncan.')
 

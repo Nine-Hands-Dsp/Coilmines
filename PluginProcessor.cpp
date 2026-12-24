@@ -125,12 +125,13 @@ AudioProcessorValueTreeState::ParameterLayout CoilminesProcessor::createLayout()
     bl ("peak", "Peak Protect", true);
     bl ("footswitch", "Footswitch", true);
     ch ("midiFsMode", "MIDI Footswitch Mode", { "Latching (127 / 0)", "Momentary (toggle)" }, 0);
+    ch ("engine", "Engine", { "2.0", "1.9" }, 0);        // 1.9 : ancien moteur, pour comparer ou retrouver un ancien mix
     return { p.begin(), p.end() };
 }
 
 static const char* const rawIds[] = { "position", "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck", "abc", "voice", "morph", "magnet", "body", "chime", "output",
-                                      "match", "peak", "footswitch", "midiFsMode" };
-enum { rPos, rAB, rAN, rBB, rBN, rCB, rCN, rSet, rVoice, rMorph, rMagnet, rBody, rChime, rOut, rMatch, rPeak, rFs, rMidiFs, numRaw };
+                                      "match", "peak", "footswitch", "midiFsMode", "engine" };
+enum { rPos, rAB, rAN, rBB, rBN, rCB, rCN, rSet, rVoice, rMorph, rMagnet, rBody, rChime, rOut, rMatch, rPeak, rFs, rMidiFs, rEngine, numRaw };
 
 CoilminesProcessor::CoilminesProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
@@ -168,7 +169,9 @@ void CoilminesProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     sweepLen = sweepSpec.totalSamples (sr);
     sweepRec.assign ((size_t) sweepLen, 0.0f);
     for (auto& r : ramps) { r.active = false; r.left = 0; }
-    dcX = dcY = 0;
+    dcX = dcY = 0; disp1 = lastDelta = 0; coilLp.reset(); coilLpNow = 0; hfEnv = hfSlow = outLp = 0;
+    hfHp[0].coefficients = dsp::IIR::Coefficients<float>::makeHighPass (sr, 4000.0f, 0.541f); hfHp[1].coefficients = dsp::IIR::Coefficients<float>::makeHighPass (sr, 4000.0f, 1.307f);
+    hfHp[0].reset(); hfHp[1].reset(); hfFloor = 1.0e-12f; hfGain = 1.0f; hfCur = 1.0f; hfCount = hfSlot = 0; std::fill (std::begin (hfMin), std::end (hfMin), 0.0f);
     modelKey.clear();
     updateModel (true);
 }
@@ -196,6 +199,7 @@ coil::GuitarSetup CoilminesProcessor::guitarSetup (int position) const
 {
     coil::GuitarSetup g;
     const auto c = calibration();
+    g.classic = raw[rEngine]->load() > 0.5f;
     g.potVol = g.potTone = c.potK * 1e3; g.inputZ = c.inputK * 1e3; g.cableC = c.cableM * 100e-12;
     // plafond de remontee mesure par le profil (position du selecteur : 0 manche, 1 les deux, 2 chevalet)
     auto ceilOf = [&] (int p) { return c.measured[p] ? c.ceilHz[p] : 20000.0; };
@@ -214,7 +218,7 @@ coil::Slot CoilminesProcessor::sourceSlot (int position) const
         const auto& def = coil::pickups[p == 1 ? 0 : 1];
         coil::PassiveCoil k = coil::fromDef (def);
         k.R = (p == 1 ? c.dcrBridge : c.dcrNeck) * 1e3;
-        if (c.measured[p]) { k.L = c.L[p]; k.C = jmax (40e-12, c.C[p] - c.cableM * 100e-12); k.Rp = c.Rp[p]; }
+        if (c.measured[p]) { k.L = c.L[p]; k.C = jmax (40e-12, c.C[p] - c.cableM * 100e-12); k.Rp = c.Rp[p]; k.k = 0; }      // profil : L, C et R_p mesures tels quels
         else k.L = 0.8351 * std::pow (k.R / 1e3, 0.8371);       // loi de calage L(R) des humbuckers (tools/catalog)
         return k;
     };
@@ -250,22 +254,33 @@ void CoilminesProcessor::updateModel (bool force)
     sh.morph = raw[rMorph]->load() * 0.01f;
     sh.bodyDb = raw[rBody]->load() * 0.06f;           // +/- 6 dB
     sh.chimeDb = raw[rChime]->load() * 0.06f;
-    sh.magnetDb = raw[rMagnet]->load() * 0.025f;      // aimant plus fort : jusqu'a +2,5 dB
+    const bool classic = raw[rEngine]->load() > 0.5f;
+    const float magnet = raw[rMagnet]->load() * 0.01f;
+    sh.magnetDb = classic ? magnet * 2.5f : (float) coil::gapLevelDb (targetSlot (position, set), magnet);   // 2.0 : micro plus pres = plus fort
     sh.outputDb = raw[rOut]->load();
     sh.matchLevel = raw[rMatch]->load() > 0.5f;
-    nlTarget = jmax (0.0f, raw[rMagnet]->load() * 0.0025f);
+    nlTarget = classic ? jmax (0.0f, magnet * 0.25f) : 0.0f;
 
     String key;
     key << position << "|" << set;
     for (int i : { rAB, rAN, rBB, rBN, rCB, rCN, rVoice }) key << "|" << roundToInt (raw[i]->load());
     key << "|" << String (sh.morph, 3) << "|" << String (sh.bodyDb, 2) << "|" << String (sh.chimeDb, 2) << "|" << String (sh.magnetDb, 2)
-        << "|" << String (sh.outputDb, 2) << "|" << (int) sh.matchLevel << "|" << calRevision << "|" << sr;
+        << "|" << String (sh.outputDb, 2) << "|" << (int) sh.matchLevel << "|" << (int) classic << "|" << calRevision << "|" << sr;
     const double now = Time::getMillisecondCounterHiRes();
     if (! force && (key == modelKey || now - lastModelMs < 30.0)) return;
     modelKey = key; lastModelMs = now;
 
     const auto g = guitarSetup (position);
     const auto src = sourceSlot (position), dst = targetSlot (position, set), dstOther = targetSlot (position, (set + 1) % 3), dstOther2 = targetSlot (position, (set + 2) % 3);
+    {   // aimant : nouvelle table dans le tampon que le thread audio ne lit pas
+        const int next = (fluxIdx.load() + 1) % 3;
+        if (classic) flux[next].active = false; else flux[next].build (src, dst, magnet, sh.morph);
+        fluxIdx.store (next, std::memory_order_release);
+        double best = -1e9, at = 2300; for (double f = 500; f < 9000; f *= 1.02) { const double m = std::abs (src.H (g, f)); if (m > best) { best = m; at = f; } }
+        coilLpFreq = (float) at;
+        double b = 0; for (double f : { 3000.0, 4000.0, 5000.0, 6500.0, 8000.0 }) b += coil::morphDb (coil::correctionDb (src, dst, g, f), sh.morph) / 5.0;
+        hfBoostDb = classic ? 0.0f : (float) jlimit (0.0, 24.0, b + jmax (0.0f, sh.chimeDb));
+    }
     auto ir = designer.design ([&] (double f)
     {
         double db = coil::morphDb (coil::correctionDb (src, dst, g, f), sh.morph);
@@ -651,6 +666,59 @@ void CoilminesProcessor::handleMidi (MidiBuffer& midi)
     midi.clear();
 }
 
+// Aimant (2.0) : signal -> mouvement de la corde -> ecart de flux -> tension, repasse par la bobine d'origine, ajoute a la DI.
+// La partie lineaire du son n'est jamais touchee : seul l'ecart (harmoniques et compression du flux) s'ajoute.
+void CoilminesProcessor::applyFlux (float* x, int n)
+{
+    const int want = fluxIdx.load (std::memory_order_acquire);
+    if (want != fluxShown && fluxFade >= 1.0f) { fluxPrev = fluxShown; fluxShown = want; fluxFade = 0.0f; }
+    if (! flux[fluxShown].active && (fluxFade >= 1.0f || ! flux[fluxPrev].active) && std::abs (lastDelta) < 1e-7f) { fluxFade = 1.0f; disp1 = 0; return; }
+    const float fc = coilLpFreq.load();
+    if (std::abs (fc - coilLpNow) > 1.0f) { coilLpNow = fc; coilLp.coefficients = dsp::IIR::Coefficients<float>::makeLowPass (sr, jmin (fc, (float) sr * 0.4f), 0.9f); }
+    constexpr float mmPerUnit = 2080.0f;                                      // echelle : une DI a -6 dBFS en jeu fort = ~0,5 mm au-dessus du micro
+    const float leak = std::exp (-MathConstants<float>::twoPi * 20.0f / (float) sr), gi = mmPerUnit / (float) sr, go = (float) sr / mmPerUnit;
+    const float df = 1.0f / (0.015f * (float) sr);
+    const auto& a = flux[fluxShown]; const auto& b = flux[fluxPrev];
+    for (int i = 0; i < n; ++i)
+    {
+        disp1 = leak * disp1 + gi * x[i];
+        float d = a.active ? a (disp1) : 0.0f;
+        if (fluxFade < 1.0f) { fluxFade = jmin (1.0f, fluxFade + df); d = fluxFade * d + (1.0f - fluxFade) * (b.active ? b (disp1) : 0.0f); }
+        const float v = (d - leak * lastDelta) * go; lastDelta = d;           // derivee exacte de l'integrateur : rien ne deborde dans le grave
+        x[i] += coilLp.processSample (v);
+    }
+}
+
+// Garde-souffle : quand le micro cible est plus brillant, la correction remonte aussi le souffle de la prise. Le plancher de bruit
+// au-dessus de 4 kHz est suivi en continu ; des que les aigus de la guitare y retombent, la remontee se retire (et rien d'autre).
+void CoilminesProcessor::guardHiss (const float* in, float* y, int n)
+{
+    const float boost = hfBoostDb.load();
+    const float k2 = 1.0f - std::exp (-MathConstants<float>::twoPi * 2500.0f / (float) sr);
+    const float kF = 1.0f - std::exp (-1.0f / (0.008f * (float) sr)), kS = 1.0f - std::exp (-1.0f / (0.120f * (float) sr));
+    const int slotLen = (int) (0.5 * sr);                                     // plancher = minimum des 6 dernieres secondes (12 tranches)
+    const float gA = 1.0f - std::exp (-1.0f / (0.003f * (float) sr)), gR = 1.0f - std::exp (-1.0f / (0.080f * (float) sr));
+    const float minG = Decibels::decibelsToGain (-boost);
+    for (int i = 0; i < n; ++i)
+    {
+        const float h = hfHp[1].processSample (hfHp[0].processSample (in[i])), p = h * h + 1e-14f;
+        hfEnv += kF * (p - hfEnv); hfSlow += kS * (p - hfSlow);
+        if (hfSlow > 1.0e-12f) hfCur = jmin (hfCur, hfSlow);                  // silence numerique ignore
+        if (++hfCount >= slotLen)
+        {
+            hfCount = 0; if (hfCur < 1.0f) { hfMin[hfSlot] = hfCur; hfSlot = (hfSlot + 1) % 12; }
+            hfCur = 1.0f; hfFloor = 4.0e-9f;                                  // jamais au-dessus de -84 dBFS : au-dela, c'est du jeu
+            for (float v : hfMin) if (v > 0.0f) hfFloor = jmin (hfFloor, v);
+        }
+        const float r = hfEnv / hfFloor;                            // rapport signal / souffle (puissance)
+        const float t = boost > 1.0f ? jlimit (0.0f, 1.0f, (r - 2.0f) / 8.0f) : 1.0f;      // de 3 a 10 dB au-dessus du souffle
+        const float g = minG + (1.0f - minG) * t;
+        hfGain += (g > hfGain ? gA : gR) * (g - hfGain);
+        outLp += k2 * (y[i] - outLp);
+        y[i] = outLp + hfGain * (y[i] - outLp);
+    }
+}
+
 void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
     ScopedNoDenormals noDenormals;
@@ -672,7 +740,7 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
     float* x = buffer.getWritePointer (0);
     float inPk = 0.0f;
     for (int i = 0; i < n; ++i) inPk = jmax (inPk, std::abs (x[i]));
-    inLevel.store (inPk, std::memory_order_relaxed);
+    pushPeak (inLevel, inPk);
 
     // ---- profil : l'entree (DI de la guitare) est copiee pour l'analyse ; le son passe normalement
     profiler.push (x, n);
@@ -690,7 +758,7 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
         sweepIdx = idx;
         sweepProgress = (float) jmin (1.0, (double) idx / jmax (1, sweepLen));
         if (idx >= sweepLen) { sweepDone = true; calState = calAnalysing; }
-        outLevel.store (0.0f);
+        pushPeak (outLevel, 0.0f);
         sampleClock += n;
         return;
     }
@@ -709,12 +777,14 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
         const float hp = y - dcX + 0.99935f * dcY; dcX = y; dcY = hp;
         x[i] = hp;
     }
+    applyFlux (x, n);
     {
         float* chans[1] = { x };
         dsp::AudioBlock<float> blk (chans, 1, (size_t) n);
         conv.process (dsp::ProcessContextReplacing<float> (blk));
     }
     const float* dry = dryBuf.getReadPointer (0);
+    if (guardEnabled) guardHiss (dry, x, n);
     float outPk = 0.0f;
     for (int i = 0; i < n; ++i)
     {
@@ -728,7 +798,7 @@ void CoilminesProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& m
         x[i] = y; outPk = jmax (outPk, std::abs (y));
     }
     if (nCh > 1) buffer.copyFrom (1, 0, x, n);
-    outLevel.store (outPk, std::memory_order_relaxed);
+    pushPeak (outLevel, outPk);
     sampleClock += n;
 }
 

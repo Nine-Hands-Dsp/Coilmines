@@ -102,6 +102,7 @@ int main (int argc, char** argv)
         {
             useSet (proc, preset);
             proc.setParamValue ("match", 0.0f);
+            proc.guardEnabled = false;                  // une impulsion dans le silence declencherait le garde-souffle
             proc.setParamValue ("peak", 0.0f);          // pas de protection des cretes : on mesure le filtre seul
             pump (8);
             AudioBuffer<float> buf (2, bs); MidiBuffer midi;
