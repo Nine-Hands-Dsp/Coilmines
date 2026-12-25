@@ -94,7 +94,7 @@ public:
     // ---------------- etat affiche ----------------
     std::atomic<float> inLevel { -1.0f }, outLevel { -1.0f };   // crete depuis la derniere lecture ; -1 : aucun bloc recu
     static void pushPeak (std::atomic<float>& a, float pk) { float c = a.load (std::memory_order_relaxed); while (pk > c && ! a.compare_exchange_weak (c, pk, std::memory_order_relaxed)) {} }
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     struct Display
     {
         std::vector<double> freqs, db, dbOther, dbOther2;     // courbe active, jeux suivants (pointilles)
