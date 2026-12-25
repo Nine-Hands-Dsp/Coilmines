@@ -104,8 +104,8 @@ CoilminesEditor::CoilminesEditor (CoilminesProcessor& p)
     hostLock.setLimits (defaultW, defaultH, roundToInt ((float) maxH * baseW / baseH), maxH);
     if (auto* c = getConstrainer()) c->setFixedAspectRatio ((double) baseW / (double) baseH);
     setOpaque (true);
-    const int startH = sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes));
-    setSize (roundToInt ((float) jlimit (defaultH, maxH, startH) * baseW / baseH), jlimit (defaultH, maxH, startH));
+    // taille de la fenetre : celle choisie pour elle (enregistree avec le projet), sinon la taille par defaut
+    sizeKeeper.open (*this, WigaWindowSize::file (JucePlugin_Name), proc.ownSize, { { 60, sizeHeight (0) }, { 75, sizeHeight (1) }, { 100, sizeHeight (2) } }, maxH, [this] (int h) { setScaledHeight (h); });
     rebuildCaches();
     lastPresetCounter = proc.presetCounter.load();
     presetLine = buildPresetLine();
@@ -923,7 +923,7 @@ void CoilminesEditor::timerCallback()
     }
     if (getPeer() != lastPeer || now - lastRendererCheckMs > 1000.0) { lastRendererCheckMs = now; useSoftwareRenderer(); }
     hostLock.track (*this);
-    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setScaledHeight (h); });
+    sizeKeeper.tick();
     if (resizeSettle > 0 && --resizeSettle == 0) rebuildCaches();
     else if (resizeSettle == 0 && now - lastScaleCheckMs > 250.0)
     {
@@ -1712,13 +1712,11 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     NineHandsWindow::addProgramChangeInfo (midi);
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
-    const char* names[numSizes] = { "60 %", "75 %", "100 %" };
-    const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
     PopupMenu engine;
     engine.addItem (1300, "2.0  (New)", true, proc.plain ("engine") < 0.5f);
     engine.addItem (1301, "1.9  (Previous Sound)", true, proc.plain ("engine") > 0.5f);
     menu.addSubMenu ("Engine", engine);
-    menu.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
+    menu.addSubMenu ("Plugin Size", sizeKeeper.menu());
     menu.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glowPercent));
     return menu;
 }
@@ -1731,9 +1729,7 @@ void CoilminesEditor::showContextMenu (int learnIdx)
         {
             if (safe == nullptr || r == 0 || r == 9001 || safe->userPresets.handle (r)) return;
             auto& ed = *safe; auto& pr = ed.proc;
-            int inst = pr.uiSizeIdx.load();
-            const int sz = NineHandsWindow::handleSize (r, JucePlugin_Name, numSizes, inst);
-            if (sz >= 0) { pr.uiSizeIdx = inst; ed.setScaledHeight (sizeHeight (sz)); return; }
+            if (ed.sizeKeeper.handle (r)) return;
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name)) { ed.glowPercent = pc; ed.repaint(); ed.showMessage ("GLOW  " + String (pc) + " %", 1800); return; }
             const char* slotIds[6] = { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck" };
             if (r == NineHandsWindow::idLatch || r == NineHandsWindow::idMomentary) ed.setChoice ("midiFsMode", r == NineHandsWindow::idMomentary ? 1 : 0);

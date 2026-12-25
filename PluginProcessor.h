@@ -6,6 +6,7 @@
 #include "CoilEngine.h"
 #include "GuitarProfiler.h"
 #include "NineHandsPresets.h"
+#include "NineHandsSize.h"
 
 //==============================================================================
 // COILMINES (NINE HANDS | DSP) - modelisation de micros de guitare.
@@ -93,7 +94,7 @@ public:
     // ---------------- etat affiche ----------------
     std::atomic<float> inLevel { -1.0f }, outLevel { -1.0f };   // crete depuis la derniere lecture ; -1 : aucun bloc recu
     static void pushPeak (std::atomic<float>& a, float pk) { float c = a.load (std::memory_order_relaxed); while (pk > c && ! a.compare_exchange_weak (c, pk, std::memory_order_relaxed)) {} }
-    std::atomic<int> uiSizeIdx { -1 }, uiHeight { 0 };
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     struct Display
     {
         std::vector<double> freqs, db, dbOther, dbOther2;     // courbe active, jeux suivants (pointilles)
