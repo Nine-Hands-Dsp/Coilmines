@@ -100,8 +100,8 @@ private:
 
     void showContextMenu (int learnIdx);
     void showPresetMenu();
-    void askSavePreset();
-    void askDeletePreset (const juce::String& name);
+    void stepPreset (int delta);
+    juce::String buildPresetLine() const;
     void toggleParam (const char* id);
     void setChoice (const char* id, int idx);
     juce::String statusText (const juce::String& id) const;
@@ -111,6 +111,8 @@ private:
     CoilminesProcessor& proc;
     NineHandsMenu::MenuLnf menuLnf;
     NineHandsWindow::HostLock hostLock;
+    NineHandsWindow::SizeKeeper sizeKeeper;
+    NineHandsPresets::Menus userPresets { proc.presets, *this, [this] (const juce::String& s) { showMessage (s.toUpperCase(), 1800); lastPresetCounter = proc.presetCounter.load(); } };
     juce::Typeface::Ptr boldFace, medFace, orbFace;
     juce::Image plate, plateScaled, glass, glassScaled;           // skin rouge : plaque complete et reflets des ecrans
     juce::Image lblOn[24], lblOff[24];
@@ -143,7 +145,6 @@ private:
     int lastMidi = 0, midiFlash = 0;
 
     int lastAbc = -1; double abFlashUntil = 0;
-    juce::String lastPresetName;
     bool lastLive = true;
     bool calOpen = false; int calProfPos = 1, calMode = 1, lastProfTick = -1;
 

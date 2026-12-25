@@ -1,5 +1,14 @@
 # Coilmines - historique des modifications
 
+## 2.1.0 (25 déc. 2026)
+- Presets dans un dossier : Load User Preset, Save User Preset et Preset Folder (clic sur la barre de presets ou clic droit) enregistrent et chargent autant de presets que voulu dans le dossier choisi, sous-dossiers compris. Un dossier par pédale, ou un seul pour toutes les pédales.
+- Barre de presets : les flèches ◀ ▶ restent toujours affichées, même pendant un réglage, et parcourent les presets d'usine puis ceux du dossier.
+- Le menu des presets s'ouvre centré sur la barre.
+- L'écran des presets n'est plus jamais vide : le nom du preset reste affiché, suivi de « * » dès qu'un réglage a changé.
+- Taille par défaut de la fenêtre : elle est gardée dans tous les cas (projet rouvert, chaîne ou preset rappelé), et les fenêtres déjà ouvertes la suivent.
+- Program Change n : n-ième preset du dossier. Les presets déjà enregistrés sont repris.
+- Menus communs avec une majuscule à chaque mot.
+
 ## 2.0.0 (24 déc. 2026)
 - Micros actifs : grave plus serré, aigus nettement plus ouverts, plateau de médiums large. L'attaque des palm mutes ressort mieux et le son reste clair sous forte saturation.
 - Micros passifs : bosse et coupure des aigus plus justes sur tous les doubles et les simples bobinages ; valeurs corrigées pour quatre micros du catalogue.

@@ -1,8 +1,6 @@
 #include "PluginEditor.h"
 #include "NineHandsStatusText.h"
 #include "BinaryData.h"
-#include "WigaWindowSize.h"
-#include "NineHandsGlow.h"
 
 using namespace juce;
 
@@ -109,6 +107,8 @@ CoilminesEditor::CoilminesEditor (CoilminesProcessor& p)
     const int startH = sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes));
     setSize (roundToInt ((float) jlimit (defaultH, maxH, startH) * baseW / baseH), jlimit (defaultH, maxH, startH));
     rebuildCaches();
+    lastPresetCounter = proc.presetCounter.load();
+    presetLine = buildPresetLine();
     startTimerHz (30);
 }
 
@@ -559,12 +559,12 @@ PopupMenu CoilminesEditor::buildGuitarMenu (int base) const
     const auto cur = proc.guitarName();
     m.addSectionHeader ("Guitars");
     for (int i = 0; i < names.size() && i < 90; ++i) m.addItem (base + 10 + i, names[i], true, names[i] == cur);
-    if (names.isEmpty()) m.addItem (base + 9, "(no saved guitar yet)", false);
+    if (names.isEmpty()) m.addItem (base + 9, "(No Saved Guitar Yet)", false);
     m.addSeparator();
     m.addItem (base + 5, "Save \"" + cur + "\"");
-    m.addItem (base + 1, "Save as...");
+    m.addItem (base + 1, "Save As...");
     m.addItem (base + 2, "Rename \"" + cur + "\"...");
-    m.addItem (base + 3, "New guitar (default values)...");
+    m.addItem (base + 3, "New Guitar (Default Values)...");
     m.addItem (base + 4, "Delete \"" + cur + "\"", names.contains (cur));
     return m;
 }
@@ -634,24 +634,21 @@ void CoilminesEditor::drawPresetBar (Graphics& g)
 {
     // ecran « pill » du skin : le verre est dans la plaque ; fleches en sprites, nom du preset ou ligne d'etat
     const auto r = layout::presetRect;
-    const float a = statusAlpha, pa = a > 0.0f ? 0.0f : 1.0f;      // jamais les deux textes en meme temps
-    const Font f (FontOptions (orbFace).withPointHeight (layout::presetFont));
     const float aw = 40.0f;
-    if (pa > 0.0f)
+    g.setOpacity (hoverPreset == 1 ? 1.0f : 0.85f); g.drawImage (arrowImg[0], layout::arrowLeft);          // fleches toujours affichees
+    g.setOpacity (hoverPreset == 3 ? 1.0f : 0.85f); g.drawImage (arrowImg[1], layout::arrowRight);
+    g.setOpacity (1.0f);
+    g.setFont (Font (FontOptions (orbFace).withPointHeight (layout::presetFont)));
+    const auto text = r.reduced (aw, 0);
+    if (statusAlpha > 0.0f)                                        // la ligne d'etat remplace le nom du preset entre les fleches
     {
-        g.setColour (Colours::black);
-        g.setOpacity (pa * (hoverPreset == 1 ? 1.0f : 0.85f)); g.drawImage (arrowImg[0], layout::arrowLeft);
-        g.setOpacity (pa * (hoverPreset == 3 ? 1.0f : 0.85f)); g.drawImage (arrowImg[1], layout::arrowRight);
-        g.setOpacity (1.0f);
-        g.setFont (f);
-        g.setColour ((midiFlash > 0 ? Colour (layout::ledWhite) : Colour (0xffd8d2d8)).withAlpha (pa * (hoverPreset == 2 ? 1.0f : 0.92f)));
-        g.drawFittedText (presetLine, r.reduced (aw, 0).toNearestInt(), Justification::centred, 1, 0.6f);
+        g.setColour (Colour (layout::ledWhite));
+        nhstatus::draw (g, statusLine, text, Justification::centred);   // chiffres à chasse fixe, plus d'écrasement variable
     }
-    if (a > 0.0f)
+    else
     {
-        g.setFont (f);
-        g.setColour (Colour (layout::ledWhite).withAlpha (a));
-        nhstatus::draw (g, statusLine, r.reduced (r.getHeight() * 0.5f, 0), Justification::centred);   // chiffres à chasse fixe, plus d'écrasement variable
+        g.setColour ((midiFlash > 0 ? Colour (layout::ledWhite) : Colour (0xffd8d2d8)).withAlpha (hoverPreset == 2 ? 1.0f : 0.92f));
+        g.drawFittedText (presetLine, text.toNearestInt(), Justification::centred, 1, 0.6f);
     }
 }
 
@@ -906,6 +903,14 @@ String CoilminesEditor::statusText (const String& id) const
 }
 
 void CoilminesEditor::showStatus (const String& id) { showMessage (statusText (id)); }
+String CoilminesEditor::buildPresetLine() const
+{
+    return proc.presets.line (proc.currentPreset.load(), CoilminesProcessor::getNumFactoryPresets(), [] (int i) { return CoilminesProcessor::getFactoryPreset (i).name; });
+}
+void CoilminesEditor::stepPreset (int delta)
+{
+    userPresets.step (delta, proc.currentPreset.load(), CoilminesProcessor::getNumFactoryPresets(), [this] (int i) { proc.applyFactoryPreset (i); });
+}
 void CoilminesEditor::showMessage (const String& s, double ms) { statusLine = s; statusUntil = Time::getMillisecondCounterHiRes() + ms; }
 
 void CoilminesEditor::timerCallback()
@@ -918,6 +923,7 @@ void CoilminesEditor::timerCallback()
     }
     if (getPeer() != lastPeer || now - lastRendererCheckMs > 1000.0) { lastRendererCheckMs = now; useSoftwareRenderer(); }
     hostLock.track (*this);
+    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setScaledHeight (h); });
     if (resizeSettle > 0 && --resizeSettle == 0) rebuildCaches();
     else if (resizeSettle == 0 && now - lastScaleCheckMs > 250.0)
     {
@@ -941,20 +947,14 @@ void CoilminesEditor::timerCallback()
         }
     }
     const int pc = proc.presetCounter.load();
-    bool presetLoaded = false;
-    if (pc != lastPresetCounter)
+    const bool presetLoaded = pc != lastPresetCounter;
+    if (presetLoaded) { lastPresetCounter = pc; statusUntil = 0; }                // preset charge : son nom tout de suite
+    if (nChanged >= 1 && nChanged <= 2 && ! presetLoaded)
     {
-        // le compteur bouge aussi quand un reglage modifie le preset (« * ») : seul un vrai chargement efface la ligne d'etat
-        lastPresetCounter = pc;
-        const String nm = proc.presetName();
-        const bool mod = proc.presetIsModified();
-        presetLoaded = nm != lastPresetName || ! mod;
-        lastPresetName = nm;
-        presetLine = nm + (mod ? " *" : "");
-        if (presetLoaded) statusUntil = 0;
-        askRepaintUnits (layout::presetRect.expanded (60, 4));
+        showStatus (watchIds[changed]);
+        if (CoilminesProcessor::isPresetParam (watchIds[changed])) proc.markModified();
     }
-    if (nChanged >= 1 && nChanged <= 2 && ! presetLoaded) { showStatus (watchIds[changed]); proc.markModified(); }
+    if (const auto pl = buildPresetLine(); pl != presetLine) { presetLine = pl; askRepaintUnits (layout::presetRect.expanded (60, 4)); }
     if (nChanged > 0 && pickOpen)
     {
         // le selecteur Pickup bouge : l'ecran de choix suit (Pickup 1 = chevalet, Pickup 2 = manche ; 1+2 garde l'emplacement edite)
@@ -998,10 +998,7 @@ void CoilminesEditor::timerCallback()
     if (mc != lastMidi) { lastMidi = mc; midiFlash = 6; }
     if (midiFlash > 0 && --midiFlash == 0) askRepaintUnits (layout::presetRect.expanded (3));
 
-    const float target = now < statusUntil ? 1.0f : 0.0f;
-    statusAlpha = target >= statusAlpha ? target : jmax (target, statusAlpha - 0.12f);      // la ligne d'etat prend la place tout de suite
-    if (statusAlpha < 0.005f) statusAlpha = 0;
-    if (statusAlpha > 0.995f) statusAlpha = 1;
+    statusAlpha = now < statusUntil && statusLine.isNotEmpty() ? 1.0f : 0.0f;       // la ligne d'etat remplace le nom du preset (sans fondu, jamais d'ecran vide) ; les fleches restent
     if (std::abs (statusAlpha - drawnStatus) > 0.003f || (statusAlpha > 0 && (nChanged > 0 || statusLine != drawnStatusLine)))
     {
         drawnStatus = statusAlpha; drawnStatusLine = statusLine;
@@ -1158,12 +1155,12 @@ Rectangle<float> CoilminesEditor::debugRect (const String& n) const
 void CoilminesEditor::pressAt (Point<float> u)
 {
     const auto h = hitAt (u);
-    if (statusAlpha > 0.0f && layout::presetRect.contains (u)) statusUntil = 0;
+    if (layout::presetRect.contains (u)) statusUntil = 0;       // la ligne d'etat ne bloque pas les clics
     pressedHit = h;
     switch (h.kind)
     {
-        case hPresetPrev: proc.stepPreset (-1); break;
-        case hPresetNext: proc.stepPreset (1); break;
+        case hPresetPrev: stepPreset (-1); break;
+        case hPresetNext: stepPreset (1); break;
         case hPresetName: showPresetMenu(); break;
         case hSwitch:
             setChoice (switchParam[h.a], h.b); askRepaintUnits (switchArea (h.a));
@@ -1638,57 +1635,20 @@ void CoilminesEditor::drawPicker (Graphics& g)
 
 void CoilminesEditor::showPresetMenu()
 {
-    // plus de presets d'usine : Default (sans micro cible) + presets utilisateur, Save / Delete
     PopupMenu m;
-    m.addItem (100, "Default  (no target)", true, proc.presetIsFactory());
-    const auto users = proc.userPresetNames();
-    if (! users.isEmpty())
-    {
-        m.addSectionHeader ("User presets");
-        for (int i = 0; i < users.size(); ++i) m.addItem (1000 + i, users[i], true, ! proc.presetIsFactory() && proc.presetName() == users[i]);
-    }
-    m.addSeparator();
-    m.addItem (90, "Save preset...");
-    const bool canDelete = ! proc.presetIsFactory() && users.contains (proc.presetName());
-    m.addItem (91, canDelete ? "Delete \"" + proc.presetName() + "\"" : String ("Delete preset"), canDelete);
     m.setLookAndFeel (&menuLnf);
-    m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (scaled (layout::presetRect))),
-        [safe = Component::SafePointer<CoilminesEditor> (this), users] (int r)
+    NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPreset, amber, "Presets", buildPresetLine());
+    NineHandsMenu::addItem (m, 100, "Default  (No Target)", NineHandsMenu::icoDot, true, proc.currentPreset.load() == 0);
+    m.addSeparator();
+    userPresets.add (m, proc.currentPreset.load());
+    m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal (scaled (layout::presetRect))),
+        [safe = Component::SafePointer<CoilminesEditor> (this)] (int r)
         {
-            if (safe == nullptr || r == 0) return;
-            if (r == 90) safe->askSavePreset();
-            else if (r == 91) safe->askDeletePreset (safe->proc.presetName());
-            else if (r == 100) safe->proc.applyFactoryPreset (0);
-            else if (r >= 1000) safe->proc.loadUserPreset (users[r - 1000]);
+            if (safe == nullptr || r == 0 || safe->userPresets.handle (r)) return;
+            if (r == 100) safe->proc.applyFactoryPreset (0);
         });
 }
 
-void CoilminesEditor::askDeletePreset (const String& name)
-{
-    if (name.isEmpty()) return;
-    AlertWindow::showOkCancelBox (MessageBoxIconType::QuestionIcon, "Delete preset", "Delete the user preset \"" + name + "\" ?", "Delete", "Cancel", this,
-        ModalCallbackFunction::create ([safe = Component::SafePointer<CoilminesEditor> (this), name] (int r)
-        {
-            if (safe == nullptr || r != 1) return;
-            if (safe->proc.deleteUserPreset (name)) safe->showMessage ("PRESET DELETED");
-        }));
-}
-
-void CoilminesEditor::askSavePreset()
-{
-    auto* aw = new AlertWindow ("Save preset", "Name of the user preset:", MessageBoxIconType::NoIcon, this);
-    aw->addTextEditor ("name", proc.presetIsFactory() ? proc.presetName() + " (user)" : proc.presetName());
-    if (auto* te = aw->getTextEditor ("name")) te->setLookAndFeel (&menuLnf);   // clic droit : menu standard du plugin
-    aw->addButton ("Save", 1, KeyPress (KeyPress::returnKey));
-    aw->addButton ("Cancel", 0, KeyPress (KeyPress::escapeKey));
-    aw->enterModalState (true, ModalCallbackFunction::create ([safe = Component::SafePointer<CoilminesEditor> (this), aw] (int r)
-    {
-        if (safe == nullptr || r != 1) return;
-        const auto name = aw->getTextEditorContents ("name").trim();
-        if (name.equalsIgnoreCase ("Default")) { AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Save preset", "\"Default\" is reserved."); return; }
-        safe->proc.saveUserPreset (name);
-    }), true);
-}
 
 //==============================================================================
 // Menu clic droit (design d'Octopus, ouvert la ou on clique)
@@ -1698,7 +1658,7 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     using namespace NineHandsMenu;
     PopupMenu menu;
     menu.setLookAndFeel (&menuLnf);
-    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("not assigned"); };
+    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("Not Assigned"); };
     const int lt = proc.learnTarget.load();
     if (learnIdx >= 0)
     {
@@ -1706,19 +1666,12 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
         addHeader (menu, menuLnf.f, icoKnob, amber, name, "MIDI: " + ccText (learnIdx));
         menu.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
         menu.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.ccMap[learnIdx].load() >= 0);
-        menu.addItem (1200, "Cancel MIDI learn", lt >= 0);
+        menu.addItem (1200, "Cancel MIDI Learn", lt >= 0);
         return menu;
     }
-    addHeader (menu, menuLnf.f, icoPedal, amber, "Coilmines", "Pickup modeler  v" + String (JucePlugin_VersionString));
-    PopupMenu load, del;
-    menu.addItem (100, "Default  (no target)", true, proc.presetIsFactory());
-    const auto users = proc.userPresetNames();
-    for (int i = 0; i < users.size(); ++i) load.addItem (2000 + i, users[i], true, ! proc.presetIsFactory() && proc.presetName() == users[i]);
-    for (int i = 0; i < users.size(); ++i) del.addItem (2500 + i, users[i]);
-    if (users.isEmpty()) { load.addItem (1999, "(no user preset yet)", false); del.addItem (1998, "(no user preset yet)", false); }
-    menu.addSubMenu ("Load user preset", load);
-    menu.addItem (90, "Save user preset...");
-    menu.addSubMenu ("Delete user preset", del, ! users.isEmpty());
+    addHeader (menu, menuLnf.f, icoPedal, amber, "Coilmines", "Pickup Modeler  v" + String (JucePlugin_VersionString));
+    NineHandsMenu::addItem (menu, 100, "Default  (No Target)", icoDot, true, proc.currentPreset.load() == 0);
+    userPresets.add (menu, proc.currentPreset.load());
     menu.addSeparator();
 
     // micros cibles : jeu A / B, chevalet / manche, ranges par marque
@@ -1730,7 +1683,7 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     {
         PopupMenu sub; String brand; PopupMenu brandMenu;
         const int cur = roundToInt (proc.plain (slotIds[s]));
-        sub.addItem (3000 + s * 200 + CoilminesProcessor::noneIndex(), "None  (source pickup, raw)", true, cur == CoilminesProcessor::noneIndex());
+        sub.addItem (3000 + s * 200 + CoilminesProcessor::noneIndex(), "None  (Source Pickup, Raw)", true, cur == CoilminesProcessor::noneIndex());
         sub.addSeparator();
         for (int i = 0; i <= l.size(); ++i)
         {
@@ -1742,7 +1695,7 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
         }
         menu.addSubMenu (slotNames[s], sub);
     }
-    menu.addItem (95, calOpen ? "Close calibration" : "Calibration...");
+    menu.addItem (95, calOpen ? "Close Calibration" : "Calibration...");
     menu.addSubMenu ("Guitar  (" + proc.guitarName() + ")", buildGuitarMenu (5000));
     menu.addSeparator();
 
@@ -1751,8 +1704,8 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     for (int i = 0; i < CoilminesProcessor::numLearn; ++i)
         midi.addItem (1000 + i, "Learn: " + String (CoilminesProcessor::learnDef (i).name) + "  (" + ccText (i) + ")", true, lt == i);
     midi.addSeparator();
-    midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
-    midi.addItem (1201, "Clear all MIDI assignments");
+    midi.addItem (1200, "Cancel MIDI Learn", lt >= 0);
+    midi.addItem (1201, "Clear All MIDI Assignments");
     midi.addSeparator();
     NineHandsWindow::addMidiFootswitchMode (midi, proc.plain ("midiFsMode") < 0.5f);
     midi.addSeparator();
@@ -1762,11 +1715,11 @@ PopupMenu CoilminesEditor::buildContextMenu (int learnIdx)
     const char* names[numSizes] = { "60 %", "75 %", "100 %" };
     const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
     PopupMenu engine;
-    engine.addItem (1300, "2.0  (new)", true, proc.plain ("engine") < 0.5f);
-    engine.addItem (1301, "1.9  (previous sound)", true, proc.plain ("engine") > 0.5f);
+    engine.addItem (1300, "2.0  (New)", true, proc.plain ("engine") < 0.5f);
+    engine.addItem (1301, "1.9  (Previous Sound)", true, proc.plain ("engine") > 0.5f);
     menu.addSubMenu ("Engine", engine);
-    menu.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
-    menu.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (glowPercent));
+    menu.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
+    menu.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glowPercent));
     return menu;
 }
 
@@ -1774,23 +1727,20 @@ void CoilminesEditor::showContextMenu (int learnIdx)
 {
     auto menu = buildContextMenu (learnIdx);
     menu.showMenuAsync (PopupMenu::Options().withMousePosition(),
-        [safe = Component::SafePointer<CoilminesEditor> (this), users = proc.userPresetNames()] (int r)
+        [safe = Component::SafePointer<CoilminesEditor> (this)] (int r)
         {
-            if (safe == nullptr || r == 0 || r == 9001) return;
+            if (safe == nullptr || r == 0 || r == 9001 || safe->userPresets.handle (r)) return;
             auto& ed = *safe; auto& pr = ed.proc;
             int inst = pr.uiSizeIdx.load();
             const int sz = NineHandsWindow::handleSize (r, JucePlugin_Name, numSizes, inst);
             if (sz >= 0) { pr.uiSizeIdx = inst; ed.setScaledHeight (sizeHeight (sz)); return; }
-            if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name)) { ed.glowPercent = pc; ed.repaint(); return; }
+            if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name)) { ed.glowPercent = pc; ed.repaint(); ed.showMessage ("GLOW  " + String (pc) + " %", 1800); return; }
             const char* slotIds[6] = { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck" };
             if (r == NineHandsWindow::idLatch || r == NineHandsWindow::idMomentary) ed.setChoice ("midiFsMode", r == NineHandsWindow::idMomentary ? 1 : 0);
-            else if (r == 90) ed.askSavePreset();
             else if (r == 95) { if (ed.calOpen) { ed.calOpen = false; ed.repaint(); } else ed.openCalibration(); }
             else if (r >= 5000 && r < 5200) ed.handleGuitarMenu (r - 5000);
             else if (r >= 100 && r < 1000) pr.applyFactoryPreset (r - 100);
             else if (r >= 3000 && r < 4200) ed.setChoice (slotIds[(r - 3000) / 200], (r - 3000) % 200);
-            else if (r >= 2500 && r < 2500 + users.size()) ed.askDeletePreset (users[r - 2500]);
-            else if (r >= 2000 && r < 2000 + users.size()) pr.loadUserPreset (users[r - 2000]);
             else if (r >= 1000 && r < 1000 + CoilminesProcessor::numLearn) pr.learnTarget.store (r - 1000);
             else if (r >= 1100 && r < 1100 + CoilminesProcessor::numLearn) pr.ccMap[r - 1100].store (-1);
             else if (r == 1300 || r == 1301) { ed.setChoice ("engine", r - 1300); ed.repaint(); }

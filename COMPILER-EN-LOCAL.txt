@@ -1,4 +1,4 @@
-COILMINES v2.0.0 (NINE HANDS | DSP) : compiler en local
+COILMINES v2.1.0 (NINE HANDS | DSP) : compiler en local
 =======================================================
 
 Le plus simple : NineHands Compilateur

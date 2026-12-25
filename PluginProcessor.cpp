@@ -1,6 +1,5 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "NineHandsFolder.h"
 
 using namespace juce;
 
@@ -336,14 +335,19 @@ void CoilminesProcessor::timerCallback()
     bool any = false;
     for (int i = 0; i < numLearn; ++i)
         if (pendingSet[i].exchange (false, std::memory_order_acquire))
-            if (auto* prm = learnParam[i]) { prm->setValueNotifyingHost (pendingValue[i].load (std::memory_order_relaxed)); any = true; }
-    if (any) { modified = true; ++presetCounter; }
+            if (auto* prm = learnParam[i]) { prm->setValueNotifyingHost (pendingValue[i].load (std::memory_order_relaxed)); any = any || isPresetParam (learnDef (i).id); }
+    if (any) markModified();
     const int pp = pendingProgram.exchange (-1);
     if (pp >= 0)
     {
-        const auto users = userPresetNames();
+        // Program Change : 0 = Default, puis les presets du dossier dans l'ordre du menu
         if (pp == 0) applyFactoryPreset (0);
-        else if (pp - 1 < users.size()) loadUserPreset (users[pp - 1]);
+        else
+        {
+            presets.prepare(); presets.refresh (250);
+            const auto list = presets.list();
+            if (pp - 1 < (int) list.size()) presets.load (list[(size_t) (pp - 1)].file);
+        }
     }
     updateModel (false);
 
@@ -819,7 +823,7 @@ void CoilminesProcessor::applyFactoryPreset (int i)
 {
     i = jlimit (0, getNumFactoryPresets() - 1, i);
     applyPreset (factoryPresets[(size_t) i]);
-    setName (factoryPresets[(size_t) i].name, i);
+    currentPreset = i; presets.noteFactory (i); ++presetCounter;
 }
 
 void CoilminesProcessor::setCurrentProgram (int i)
@@ -828,79 +832,47 @@ void CoilminesProcessor::setCurrentProgram (int i)
     else pendingProgram = i;
 }
 
-File CoilminesProcessor::userPresetFolder()
+void CoilminesProcessor::importOldPresets (NineHandsPresets::Library& l)
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-             .getChildFile (nhd::folderName()).getChildFile ("Coilmines").getChildFile ("User Presets");
+    for (const auto& f : l.appData().getChildFile ("Coilmines").getChildFile ("User Presets").findChildFiles (File::findFiles, false, "*.preset"))
+        if (const auto x = XmlDocument::parse (f)) l.importPreset (f.getFileNameWithoutExtension(), *x);
 }
 
-StringArray CoilminesProcessor::userPresetNames() const
-{
-    StringArray names;
-    for (const auto& f : userPresetFolder().findChildFiles (File::findFiles, false, "*.preset"))
-        names.add (f.getFileNameWithoutExtension());
-    names.sortNatural();
-    return names;
-}
 
 static const char* const presetParamIds[] = { "aBridge", "aNeck", "bBridge", "bNeck", "cBridge", "cNeck", "voice", "morph", "magnet", "body", "chime", "output", "match", "peak" };
 
-bool CoilminesProcessor::saveUserPreset (const String& nameIn)
+bool CoilminesProcessor::isPresetParam (const String& id)
 {
-    const auto name = File::createLegalFileName (nameIn.trim());
-    if (name.isEmpty() || name.equalsIgnoreCase ("Default")) return false;
-    auto dir = userPresetFolder(); dir.createDirectory();
-    XmlElement x ("CoilminesPreset");
-    x.setAttribute ("name", name);
-    for (auto* id : presetParamIds) x.setAttribute (id, (double) plain (id));
-    x.setAttribute ("catalogTargets", targetList().size());
-    const bool ok = x.writeTo (dir.getChildFile (name + ".preset"));
-    if (ok) setName (name, -1);
-    return ok;
+    for (auto* p : presetParamIds) if (id == p) return true;
+    return false;
 }
 
-bool CoilminesProcessor::loadUserPreset (const String& name)
+void CoilminesProcessor::writePreset (juce::XmlElement& x) const
 {
-    auto x = XmlDocument::parse (userPresetFolder().getChildFile (name + ".preset"));
-    if (x == nullptr) return false;
+    for (auto* id : presetParamIds) x.setAttribute (id, (double) plain (id));
+    x.setAttribute ("catalogTargets", targetList().size());
+}
+
+void CoilminesProcessor::readPreset (const juce::XmlElement& x)
+{
     // catalogue agrandi depuis l'enregistrement : l'ancien index « None » (= ancienne taille) redevient None
-    const int oldSize = x->getIntAttribute ("catalogTargets", 57);
+    const int oldSize = x.getIntAttribute ("catalogTargets", 57);
     for (auto* id : presetParamIds)
-        if (x->hasAttribute (id))
+        if (x.hasAttribute (id))
         {
-            float v = (float) x->getDoubleAttribute (id);
+            float v = (float) x.getDoubleAttribute (id);
             if (String (id).endsWith ("Bridge") || String (id).endsWith ("Neck")) v = (float) migrateTargetIndex ((int) std::lround (v), oldSize);
             setParamValue (id, v);
         }
-    setName (name, -1);
-    return true;
 }
 
-bool CoilminesProcessor::deleteUserPreset (const String& name)
-{
-    const bool ok = userPresetFolder().getChildFile (name + ".preset").deleteFile();
-    if (ok && presetName() == name && ! presetIsFactory()) { modified = true; ++presetCounter; }
-    return ok;
-}
-
-void CoilminesProcessor::stepPreset (int delta)
-{
-    const auto users = userPresetNames();
-    const int nf = getNumFactoryPresets(), total = nf + users.size();
-    int cur = factoryIndex.load();
-    if (cur < 0) { const int u = users.indexOf (presetName()); cur = u >= 0 ? nf + u : (delta > 0 ? -1 : 0); }
-    const int next = ((cur + delta) % total + total) % total;
-    if (next < nf) applyFactoryPreset (next); else loadUserPreset (users[next - nf]);
-}
 
 //==============================================================================
 void CoilminesProcessor::getStateInformation (MemoryBlock& dest)
 {
     auto state = apvts.copyState();
-    state.setProperty ("presetName", presetName(), nullptr);
-    state.setProperty ("presetFactory", factoryIndex.load(), nullptr);
-    state.setProperty ("presetModified", modified.load(), nullptr);
-    state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    state.setProperty ("currentPreset", currentPreset.load(), nullptr);
+    presets.store (state);
     state.setProperty ("guitar", guitarName(), nullptr);
     state.setProperty ("catalogTargets", targetList().size(), nullptr);
     for (int i = 0; i < numLearn; ++i) state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
@@ -914,8 +886,6 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
         {
             auto state = ValueTree::fromXml (*xml);
             for (int i = 0; i < numLearn; ++i) ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + learnDef (i).id, -1)));
-            uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
-            uiSizeIdx = -1;   // NINEHANDS_SIZE_SESSION : la fenetre rouvre a la taille par defaut du plugin (taille de l'instance gardee pendant la session seulement)
             apvts.replaceState (state);
             {   // catalogue agrandi (ex. Bare Knuckle 7 cordes en 1.8.5) : les micros ajoutes sont en fin de liste,
                 // seul l'ancien « None » (index = ancienne taille) doit etre remis a None
@@ -926,8 +896,10 @@ void CoilminesProcessor::setStateInformation (const void* data, int size)
                     if (m != v) setParamValue (id, (float) m);
                 }
             }
-            setName (state.getProperty ("presetName", "Default").toString(), (int) state.getProperty ("presetFactory", 0));
-            modified = (bool) state.getProperty ("presetModified", false);
+            const bool old = ! state.hasProperty ("basePreset");
+            currentPreset = presets.restoreNamed (state, state.getProperty ("presetName", "Default").toString(), getNumFactoryPresets(), [] (int i) { return getFactoryPreset (i).name; });
+            if (old && (bool) state.getProperty ("presetModified", false)) markModified();
+            ++presetCounter;
             // guitare du projet : rechargee si elle est enregistree et differente de la guitare active
             const String g = state.getProperty ("guitar", String()).toString();
             if (g.isNotEmpty() && g != guitarName() && guitarNames().contains (g)) loadGuitar (g);

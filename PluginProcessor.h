@@ -5,6 +5,7 @@
 #include <atomic>
 #include "CoilEngine.h"
 #include "GuitarProfiler.h"
+#include "NineHandsPresets.h"
 
 //==============================================================================
 // COILMINES (NINE HANDS | DSP) - modelisation de micros de guitare.
@@ -54,23 +55,21 @@ public:
     static int getNumFactoryPresets();
     static const CoilPreset& getFactoryPreset (int i);
     int getNumPrograms() override { return getNumFactoryPresets(); }
-    int getCurrentProgram() override { return juce::jmax (0, factoryIndex.load()); }
+    int getCurrentProgram() override { return juce::jmax (0, currentPreset.load()); }
     void setCurrentProgram (int i) override;
     const juce::String getProgramName (int i) override { return getFactoryPreset (i).name; }
     void changeProgramName (int, const juce::String&) override {}
     void applyFactoryPreset (int i);
     void applyPreset (const CoilPreset& p);      // aussi utilise par l'outil de test (jeux de micros)
-    static juce::File userPresetFolder();
-    juce::StringArray userPresetNames() const;
-    bool saveUserPreset (const juce::String& name);
-    bool loadUserPreset (const juce::String& name);
-    bool deleteUserPreset (const juce::String& name);
-    void stepPreset (int delta);
-    juce::String presetName() const { const juce::ScopedLock sl (nameLock); return currentName; }
-    bool presetIsFactory() const { return factoryIndex.load() >= 0; }
-    bool presetIsModified() const { return modified.load(); }
-    void markModified() { modified = true; ++presetCounter; }
-    std::atomic<int> presetCounter { 0 };
+    static bool isPresetParam (const juce::String& id);          // reglage enregistre dans les presets (ni bypass, ni guitare, ni ecoute)
+    void markModified() { currentPreset = NineHandsPresets::editedIndex; }       // son nom reste affiche, suivi de « * »
+    std::atomic<int> currentPreset { 0 };                        // 0 = Default, puis userIndex / editedIndex de NineHandsPresets.h
+    std::atomic<int> presetCounter { 0 };                        // +1 a chaque preset charge
+    void writePreset (juce::XmlElement&) const;        // presets du dossier choisi (NineHandsPresets.h)
+    void readPreset (const juce::XmlElement&);
+    NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
+                                        [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { importOldPresets (l); } };
+    static void importOldPresets (NineHandsPresets::Library&);   // presets d'avant : dossier « User Presets » des reglages
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -183,12 +182,6 @@ private:
     Ramp ramps[numLearn];
     juce::int64 sampleClock = 0;
     std::atomic<int> pendingProgram { -1 };
-
-    std::atomic<int> factoryIndex { 0 };
-    std::atomic<bool> modified { false };
-    juce::String currentName { "Default" };
-    juce::CriticalSection nameLock;
-    void setName (const juce::String& n, int factory) { { const juce::ScopedLock sl (nameLock); currentName = n; } factoryIndex = factory; modified = false; ++presetCounter; }
 
     // calibrage
     juce::CriticalSection calLock;
